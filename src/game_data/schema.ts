@@ -672,10 +672,32 @@ export const StatDefinitionSchema = z.strictObject({
         ),
 });
 
+export const StatGroupSchema = z
+    .strictObject({
+        label: z
+            .string()
+            .describe('shown over the group\'s columns, e.g. "Defence"'),
+        stats: z
+            .array(SlugSchema)
+            .min(1)
+            .describe(
+                "ids of the template's stats in the group: a run of stats next to each other in the template's `stats`, each in no other group"
+            ),
+    })
+    .describe(
+        'Stats that belong together, shown together and marked with the label'
+    );
+
 export const StatTemplateSchema = z.strictObject({
     ...named,
     id: SlugSchema,
     stats: z.array(StatDefinitionSchema),
+    groups: z
+        .array(StatGroupSchema)
+        .optional()
+        .describe(
+            '(validator 2.13.0) stats shown together under a label, e.g. `{ "label": "Defence", "stats": ["armour", "save"] }`. The columns keep the order of `stats`; stats in no group show without a label'
+        ),
 });
 
 export const ListChoiceValueEffectSchema = heldEffect().describe(

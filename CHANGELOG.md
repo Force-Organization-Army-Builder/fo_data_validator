@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.13.0
+
+- **Stat groups.** A unit or weapon stat template's new optional `groups` marks stats that belong together, so the app can show them side by side under a label: `"groups": [{ "label": "Defence", "stats": ["hull", "armour"] }]`. Some games have a set of stats that work together and are best read as one block. The columns keep the order of `stats`, and stats in no group show without a label. `stats` stays a flat list, so everything that reads a template's stats is unchanged.
+    - **Checks (errors):** a group with no stats; a stat the template doesn't have; a stat in two groups, or listed twice in one; a group whose stats aren't next to each other in `stats` (the message names the stats between them).
+    - **Checks (warnings):** two groups of a template with the same label, ignoring case.
+- The `StatGroup` type is exported.
+- `examples/full`: the `vehicle` template groups `hull` and `armour` as Defence. The source now declares `"minValidatorVersion": "2.13.0"`. The authoring guide (game file table), the data schema spec (§3.6) and the README say so.
+- **For the app:**
+    - Profile tables: when the template has `groups`, add a header row above the stat labels with one cell per group spanning its columns (`colSpan`) and an empty cell for each run of stats in no group. Mark each group's edges with a stronger border down the rows so the block reads as one. This applies to unit and weapon tables, including a weapon's tables split by template.
+    - Data Editor: under a stat template, a list of groups, each with a label and a pick of the template's stats, with the issues above shown on the group.
+- `schemaVersion` stays 1 and `expressionVersion` stays 1; the change is additive. Data using stat `groups` should set `"minValidatorVersion": "2.13.0"` in its manifest, and needs an app that supports it.
+
 ## 2.12.0
 
 - **Sub-factions can add options to a shared list.** A sub-faction's new `addOptions` maps ids of the parent's faction upgrades (the shared lists units pull in by an UpgradeReference) to options that it adds to them, instead of replacing the whole list with an override. The additions are appended after every taken sub-faction's records and overrides are merged in, so sub-factions taken together can each add their own options to one list. A sub-faction that overrides a list only to add a few options can now add just those, keeping the parent's options in one place.

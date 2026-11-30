@@ -44,6 +44,7 @@ import type {
     SpecialRuleEffect,
     SpecialRuleSelection,
     StatEffect,
+    StatTemplate,
     SubFaction,
     SubTypeEffect,
     TraitEffect,
@@ -229,6 +230,60 @@ class Validator {
     ) {
         if (![...ids].includes(id))
             this.report(path, `unknown ${what} '${id}'`);
+    }
+
+    /*
+     * A stat template's groups (validator 2.13.0): known stats, each in one
+     * group at most, each group a run of neighbouring stats so its label can
+     * sit over its columns; a label used twice is a warning
+     */
+    private statGroups(path: string, template: StatTemplate) {
+        const ids = template.stats.map((s) => s.id);
+        const groupOf = new Map<string, string>();
+        const labels = new Set<string>();
+        template.groups?.forEach((group, index) => {
+            const at = `${path}/groups/${index}`;
+            const label = group.label.trim().toLowerCase();
+            if (labels.has(label))
+                this.report(
+                    at,
+                    `another group is labelled '${group.label}'`,
+                    'warning'
+                );
+            labels.add(label);
+
+            const positions: Array<number> = [];
+            for (const id of group.stats) {
+                const position = ids.indexOf(id);
+                if (position < 0) {
+                    this.report(at, `unknown stat '${id}'`);
+                    continue;
+                }
+                const other = groupOf.get(id);
+                if (other !== undefined) {
+                    this.report(
+                        at,
+                        other === group.label
+                            ? `stat '${id}' is listed twice`
+                            : `stat '${id}' is already in group '${other}'`
+                    );
+                    continue;
+                }
+                groupOf.set(id, group.label);
+                positions.push(position);
+            }
+            if (positions.length === 0) return;
+            const first = Math.min(...positions);
+            const last = Math.max(...positions);
+            const between = ids
+                .slice(first, last + 1)
+                .filter((id) => !group.stats.includes(id));
+            if (between.length > 0)
+                this.report(
+                    at,
+                    `the group's stats aren't next to each other in the template's stats: ${between.join(', ')} ${between.length === 1 ? 'comes' : 'come'} between them`
+                );
+        });
     }
 
     /* With game `subTypes`: a unit or profile tag that matches none is a warning */
@@ -534,6 +589,7 @@ class Validator {
                         `stats/${kind}/${template.id}`,
                         'stat ids repeat'
                     );
+                this.statGroups(`stats/${kind}/${template.id}`, template);
             }
         }
         for (const choice of Object.values(game.choices ?? {})) {
