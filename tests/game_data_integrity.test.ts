@@ -524,6 +524,57 @@ describe('weapon profile templates', () => {
     });
 });
 
+describe('stat groups', () => {
+    const infantry = (set: GameDataSet) => set.game.data.stats.unit['infantry'];
+
+    it('accepts groups of neighbouring stats, with stats left out of any group', async () => {
+        const issues = await issuesAfter((set) => {
+            infantry(set).groups = [
+                { label: 'Combat', stats: ['wounds', 'skill'] },
+                { label: 'Resolve', stats: ['morale'] },
+            ];
+        });
+        assert.deepEqual(issues, []);
+    });
+
+    it('reports unknown stats and stats in two groups', async () => {
+        const issues = await issuesAfter((set) => {
+            infantry(set).groups = [
+                { label: 'Combat', stats: ['skill', 'skil', 'skill'] },
+                { label: 'Body', stats: ['skill', 'wounds'] },
+            ];
+        });
+        assert.deepEqual(issues, [
+            "error game.json stats/unit/infantry/groups/0: unknown stat 'skil'",
+            "error game.json stats/unit/infantry/groups/0: stat 'skill' is listed twice",
+            "error game.json stats/unit/infantry/groups/1: stat 'skill' is already in group 'Combat'",
+        ]);
+    });
+
+    it("reports a group whose stats aren't next to each other", async () => {
+        const issues = await issuesAfter((set) => {
+            infantry(set).groups = [
+                { label: 'Spread', stats: ['move', 'morale'] },
+            ];
+        });
+        assert.deepEqual(issues, [
+            "error game.json stats/unit/infantry/groups/0: the group's stats aren't next to each other in the template's stats: skill, wounds come between them",
+        ]);
+    });
+
+    it('warns on a label used twice', async () => {
+        const issues = await issuesAfter((set) => {
+            infantry(set).groups = [
+                { label: 'Combat', stats: ['move'] },
+                { label: 'combat', stats: ['skill'] },
+            ];
+        });
+        assert.deepEqual(issues, [
+            "warning game.json stats/unit/infantry/groups/1: another group is labelled 'combat'",
+        ]);
+    });
+});
+
 describe('equipment with a weapon profile', () => {
     const grenades = (set: GameDataSet) =>
         set.factions[0].data.equipment['grenades'];

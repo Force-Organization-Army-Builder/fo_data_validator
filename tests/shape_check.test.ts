@@ -144,6 +144,22 @@ describe('checkShapes', () => {
         ]);
     });
 
+    it('takes stat groups on a template, each with at least one stat', async () => {
+        const all = await files();
+        const game = all.find((f) => f.kind === 'GameSystem')!;
+        const vehicle = (
+            game.data as {
+                stats: { unit: Record<string, Record<string, unknown>> };
+            }
+        ).stats.unit['vehicle'];
+        vehicle.groups = [{ label: 'Defence', stats: ['hull', 'armour'] }];
+        assert.deepEqual(checkShapes(all), []);
+
+        vehicle.groups = [{ label: 'Empty', stats: [] }];
+        const issues = checkShapes(all).map((i) => i.path);
+        assert.deepEqual(issues, ['stats/unit/vehicle/groups/0/stats']);
+    });
+
     it('takes effects and units on list choice values', async () => {
         const choiceIssues = async (
             change: (values: Record<string, Record<string, unknown>>) => void

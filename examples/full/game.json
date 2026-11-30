@@ -207,7 +207,8 @@
                     { "id": "hull", "label": "Hull", "numeric": true },
                     { "id": "armour", "label": "Armour", "numeric": true },
                     { "id": "capacity", "label": "Capacity", "numeric": true }
-                ]
+                ],
+                "groups": [{ "label": "Defence", "stats": ["hull", "armour"] }]
             }
         },
         "weapon": {

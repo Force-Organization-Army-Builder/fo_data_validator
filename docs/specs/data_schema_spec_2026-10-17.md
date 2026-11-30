@@ -128,6 +128,14 @@ The game declares unit and weapon templates; each profile names its template and
 
 `numeric` stats can be shifted by stat effects ('3+' -1 → '2+'). An `add` on a stat no template marks `numeric` is a warning.
 
+A template may mark stats that belong together with `groups` (validator 2.13.0), so the app shows them side by side under a label:
+
+```json
+"groups": [{ "label": "Defence", "stats": ["hull", "armour"] }]
+```
+
+The columns keep the order of `stats`; stats in no group show without a label. Each group needs at least one stat. A stat the template lacks, a stat in two groups (or listed twice) and a group whose stats aren't next to each other in `stats` are errors; two groups with the same label (ignoring case) is a warning.
+
 ### 3.7 List choices and list rules
 
 ```json
