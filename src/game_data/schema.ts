@@ -1613,6 +1613,33 @@ export const UnitModifierSchema = z
         'A sub-faction rule applied to every unit of the parent (and sub-faction) it selects'
     );
 
+export const SlotRoleChangeSchema = z
+    .strictObject({
+        groupTypes: z
+            .array(SlugSchema)
+            .optional()
+            .describe(
+                'ids of game `groupTypes`: the change reaches the groups of these types in the contingent that took the sub-faction. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group'
+            ),
+        replace: z
+            .strictObject({
+                from: z
+                    .array(SlugSchema)
+                    .describe(
+                        'ids of game `roles`: a slot role that is one of these is replaced'
+                    ),
+                to: SlugSchema.describe(
+                    'the id of the game `roles` entry the slot takes instead'
+                ),
+            })
+            .describe(
+                'each role of a reached slot that is one of `from` becomes `to`, e.g. `{ "from": ["troop"], "to": "support" }`. Slots keep their tags, `units`, `unitWhen` and effects'
+            ),
+    })
+    .describe(
+        "(validator 2.15.0) turns the slots of some roles into slots of another role, in the contingent that took the sub-faction: every slot of a reached group, its own and those slot options and special rules add. A changed slot is a slot of its new role: units of that role fill it, it grants as that role, and slot options' `slotRoles` match it. A unit's own role doesn't change, so `role:` counts, selectors and list rules are unaffected. All changes in force apply at once to the roles the records give, so they never chain"
+    );
+
 export const SubFactionSchema = z
     .strictObject({
         $schema: schemaUrl,
@@ -1648,6 +1675,12 @@ export const SubFactionSchema = z
                 "options added to the parent's faction upgrades (shared lists), keyed by the upgrade's id, then by option id (validator 2.12.0). They are appended to the list once every taken sub-faction's records and overrides are merged in, and never replace an option, so an id the list already has is an error. Sub-factions that can be taken together must add an id identically"
             ),
         unitModifiers: z.record(SlugSchema, UnitModifierSchema).optional(),
+        slotRoleChanges: z
+            .array(SlotRoleChangeSchema)
+            .optional()
+            .describe(
+                'slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }]`: the root group\'s Troop slots are Support slots. Several sub-factions\' changes apply together; two that change one role of a group differently are a list issue'
+            ),
     })
     .describe(
         'Additions to a parent faction, which may come from another source in the same game'

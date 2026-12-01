@@ -219,7 +219,7 @@ Unknown ids get "did you mean". Tags are free text in unit data (`Sergeant`, `He
 | `has(ref)` | as `count` | as `count` | bool | `count(ref) > 0` |
 | `is(ref)` | `unit` | unit ref | bool | the unit matches |
 | | `profile` | `type:`, `tag:`, `trait:` | bool | the profile (with its unit's type, tags and traits) matches |
-| | `slot` | `tag:`, `role:` | bool | the slot has that tag (its own `tags` or one a slot-tag effect gives it, validator 2.2.0) / accepts that role |
+| | `slot` | `tag:`, `role:` | bool | the slot has that tag (its own `tags` or one a slot-tag effect gives it, validator 2.2.0) / accepts that role (after a sub-faction's `slotRoleChanges`, validator 2.15.0) |
 | | `group`, `root` | `type:`, group ref | bool | the group is of that type, or that specific group |
 | | `contingent`, `main`, `list` | `faction:`, `subfaction:` | bool | the contingent's faction source (or the list's main one); `subfaction:` is true when it is any of the sub-factions taken |
 | `sum(resource[, ref])` | `unit`, `group`, `contingent`, `root`, `main`, `list` | resource name, optional unit ref | number | resource spent in scope, optionally only on matching units |
