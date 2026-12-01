@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.15.1
+
+- **`examples/full`: `assault-doctrine` changes only the allied formation's slots.** Its `slotRoleChanges` reached core and allied formations, so a main contingent with Assault Doctrine had no Troop slot left and could never meet the game's "1–12 Troop units" rule. It now reaches `allied` only, and the core formation keeps its Troop slots.
+- The authoring guide (§6) and the data schema spec (§4.4) now warn that units keep their role: a list rule or group `max` that counts units of the old role still counts them, and a change that leaves a contingent no slot of that role can make such a rule impossible to meet there.
+- No schema, check or data format change: `schemaVersion`, `expressionVersion` and the example's `minValidatorVersion` (2.15.0) stay as they are.
+
 ## 2.15.0
 
 - **Slot role changes.** A sub-faction's new `slotRoleChanges` turns the slots of some roles into slots of another role in the contingent that took it, for rules such as "a root group with this sub-faction replaces all of its Troop slots with Support slots": `"slotRoleChanges": [{ "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }]`. Before, the only way was to override the group records, which changed the group for every contingent, couldn't reach the game's groups, and failed for sub-factions that can be taken together.

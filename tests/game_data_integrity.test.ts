@@ -3009,7 +3009,7 @@ describe('unit-type effects', () => {
 });
 
 describe('slot role changes (slotRoleChanges)', () => {
-    // assault-doctrine turns troop slots of a core or allied formation into support slots
+    // assault-doctrine turns the troop slots of an allied formation into support slots
     const change = (
         from: Array<string>,
         to: string,

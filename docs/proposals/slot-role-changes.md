@@ -38,7 +38,6 @@ A data source has sub-faction rules that **turn the slots of one role into slots
 ## Option A: `slotRoleChanges` on the sub-faction (recommended)
 
 ```json
-// sub-factions/assault-doctrine.json
 "slotRoleChanges": [
     { "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }
 ]

@@ -676,21 +676,22 @@ To give a parent's shared list (a faction upgrade that units pull in with an Upg
 
 ### Changing slot roles in the contingent (`slotRoleChanges`)
 
-For a rule such as "a root group with this sub-faction replaces all of its Troop slots with Support slots", list the change on the sub-faction (validator 2.15.0):
+For a rule such as "an allied formation with this sub-faction replaces all of its Troop slots with Support slots", list the change on the sub-faction (validator 2.15.0):
 
 ```json
 // sub-factions/assault-doctrine.json
 "slotRoleChanges": [
-    { "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }
+    { "groupTypes": ["allied"], "replace": { "from": ["troop"], "to": "support" } }
 ]
 ```
 
-- **Reach:** the groups of the contingent that took the sub-faction whose group type is in `groupTypes`; left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group. "…or in any Reserve group attached to it" adds `"reserve"`.
+- **Reach:** the groups of the contingent that took the sub-faction whose group type is in `groupTypes`; left out, every group of the contingent. A contingent has one root group, so listing every root type (`["core", "allied"]`) means its root group, whichever kind it is. "…or in any Reserve group attached to it" adds `"reserve"`.
 - **Slots:** every slot of a reached group, repeat copies and slots that slot options and special rules add included. Each role in `from` becomes `to`; the slot keeps its tags, `units`, `unitWhen`, `required`, `repeat` and effects.
 - **A changed slot is a slot of its new role:** units of that role fill it (units of the old role don't), it grants as that role, its Prime options are those for that role (`slotRoles`), and `slot.is(role:…)` sees it. A unit's own role never changes, so `unit.is(role:…)`, `count(role:…)`, selector `roles` and `count` list rules count units as before.
 - **Not changed:** roles a slot option's `allowedRoles` lets in, and the roles a group's `addedSlotRoles` limits (an added slot's role is picked first, then changed).
 - **No chains:** all changes apply at once to the roles the records give, so `troop → support` and `support → heavy` together don't turn a Troop slot into a Heavy slot.
 - **Several sub-factions** taken by one contingent apply their changes together. Two that turn one role of a group into different roles are a list issue, which the checker can't see (it doesn't know they're taken together).
+- **Mind rules that count the old role.** Units keep their role, so a list rule or group `max` that needs units of the old role (`count(role:troop)`, a `count` rule with `min`) still counts them, and a change that removes every slot of that role from a contingent can make the rule impossible to meet there. Narrow `groupTypes`, or make sure the game's rules allow it.
 - The rest of such a rule is usually a list rule: "may not include any Troop units" is a `count` rule on `roles: ["troop"]` with `scope: "contingent"` and `max: 0`.
 - **Checks:** game roles and group types (errors, with a hint); an empty `from` or `groupTypes`, and two entries turning one role into different roles in a group type both reach (errors); `to` in `from`, ids listed twice, the same change twice, and a `from` role that no slot of a reached group type has and no slot option or special rule adds (warnings).
 
