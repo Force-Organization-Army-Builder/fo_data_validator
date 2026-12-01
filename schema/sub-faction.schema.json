@@ -65,6 +65,9 @@
         },
         "unitModifiers": {
             "$ref": "#/definitions/__schema226"
+        },
+        "slotRoleChanges": {
+            "$ref": "#/definitions/__schema230"
         }
     },
     "required": [
@@ -3602,6 +3605,79 @@
         },
         "__schema229": {
             "type": "string"
+        },
+        "__schema230": {
+            "description": "slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ \"groupTypes\": [\"core\", \"allied\"], \"replace\": { \"from\": [\"troop\"], \"to\": \"support\" } }]`: the root group's Troop slots are Support slots. Several sub-factions' changes apply together; two that change one role of a group differently are a list issue",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema231"
+                }
+            ]
+        },
+        "__schema231": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "groupTypes": {
+                        "$ref": "#/definitions/__schema232"
+                    },
+                    "replace": {
+                        "$ref": "#/definitions/__schema234"
+                    }
+                },
+                "required": [
+                    "replace"
+                ],
+                "additionalProperties": false,
+                "description": "(validator 2.15.0) turns the slots of some roles into slots of another role, in the contingent that took the sub-faction: every slot of a reached group, its own and those slot options and special rules add. A changed slot is a slot of its new role: units of that role fill it, it grants as that role, and slot options' `slotRoles` match it. A unit's own role doesn't change, so `role:` counts, selectors and list rules are unaffected. All changes in force apply at once to the roles the records give, so they never chain"
+            }
+        },
+        "__schema232": {
+            "description": "ids of game `groupTypes`: the change reaches the groups of these types in the contingent that took the sub-faction. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema233"
+                }
+            ]
+        },
+        "__schema233": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/__schema3"
+            }
+        },
+        "__schema234": {
+            "type": "object",
+            "properties": {
+                "from": {
+                    "$ref": "#/definitions/__schema235"
+                },
+                "to": {
+                    "$ref": "#/definitions/__schema236"
+                }
+            },
+            "required": [
+                "from",
+                "to"
+            ],
+            "additionalProperties": false,
+            "description": "each role of a reached slot that is one of `from` becomes `to`, e.g. `{ \"from\": [\"troop\"], \"to\": \"support\" }`. Slots keep their tags, `units`, `unitWhen` and effects"
+        },
+        "__schema235": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/__schema3"
+            },
+            "description": "ids of game `roles`: a slot role that is one of these is replaced"
+        },
+        "__schema236": {
+            "description": "the id of the game `roles` entry the slot takes instead",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema3"
+                }
+            ]
         }
     },
     "title": "SubFaction"

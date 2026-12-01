@@ -704,3 +704,55 @@ describe('unit-type effects', () => {
         );
     });
 });
+
+describe('slot role changes', () => {
+    type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    it('takes slotRoleChanges on a sub-faction, with or without groupTypes', async () => {
+        const all = await files();
+        const sub = all.find((f) => f.kind === 'SubFaction')!.data as Loose;
+        sub.slotRoleChanges = [
+            { replace: { from: ['troop'], to: 'support' } },
+            {
+                groupTypes: ['reserve'],
+                replace: { from: ['heavy'], to: 'support' },
+            },
+        ];
+        assert.deepEqual(checkShapes(all), []);
+    });
+
+    it('needs replace with from and to, slug ids, and no unknown keys', async () => {
+        const all = await files();
+        const sub = all.find((f) => f.kind === 'SubFaction')!.data as Loose;
+        sub.slotRoleChanges = [
+            { groupTypes: ['core'] },
+            { replace: { from: ['troop'] } },
+            { replace: { from: ['Troop'], to: 'support' } },
+            {
+                groups: ['standard-core'],
+                replace: { from: ['troop'], to: 'support' },
+            },
+        ];
+        const issues = checkShapes(all).map((i) => `${i.path}: ${i.message}`);
+        assert.equal(issues.length, 4, issues.join('\n'));
+        assert.deepEqual(issues.slice(0, 2), [
+            "slotRoleChanges/0: missing required property 'replace'",
+            "slotRoleChanges/1/replace: missing required property 'to'",
+        ]);
+        assert.ok(
+            issues[2].startsWith('slotRoleChanges/2/replace/from/0: ') &&
+                issues[2].includes('kebab-case')
+        );
+        assert.ok(issues[3].startsWith('slotRoleChanges/3'), issues[3]);
+    });
+
+    it("isn't taken on a faction", async () => {
+        const all = await files();
+        const faction = all.find((f) => f.kind === 'Faction')!.data as Loose;
+        faction.slotRoleChanges = [
+            { replace: { from: ['troop'], to: 'support' } },
+        ];
+        const issues = checkShapes(all).map((i) => i.path);
+        assert.deepEqual(issues, ['slotRoleChanges']);
+    });
+});

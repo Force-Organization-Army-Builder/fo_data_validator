@@ -650,6 +650,7 @@ A modifier of a faction (an order, a regiment, a sponsor):
 
 - It may hold the same record kinds as a faction (`units`, `weapons`, `upgrades`, `specialRules`, `groups`, …); they merge over the parent's. A record that shares a kind and id with the parent's **replaces** it only if listed in `overrides`; any other collision is an error.
 - `unitModifiers` pick units with a selector and add a copy of a faction upgrade (`addUpgrade`, stable id from the modifier), apply stat/special-rule/trait effects, sub-type and unit-type effects (validator ≥2.10.0 / ≥2.14.0), tag the slot holding them (`slotTag`, validator ≥2.2.0), or make the units `unavailable`.
+- `slotRoleChanges` turn slots of one role into slots of another in the contingent's groups (validator ≥2.15.0, below).
 
 ### Adding options to a shared list (`addOptions`)
 
@@ -672,6 +673,26 @@ To give a parent's shared list (a faction upgrade that units pull in with an Upg
 - Gear an added option gives must be in the sub-faction (or the parent), like any option's.
 - The checker warns when no unit references the list and no `addUpgrade` adds it, so the options would never be offered.
 - Prefer `addOptions` over an override that copies the whole list to add a few items: the parent's options are then written once, and co-takeable sub-factions can each add theirs.
+
+### Changing slot roles in the contingent (`slotRoleChanges`)
+
+For a rule such as "a root group with this sub-faction replaces all of its Troop slots with Support slots", list the change on the sub-faction (validator 2.15.0):
+
+```json
+// sub-factions/assault-doctrine.json
+"slotRoleChanges": [
+    { "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }
+]
+```
+
+- **Reach:** the groups of the contingent that took the sub-faction whose group type is in `groupTypes`; left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group. "…or in any Reserve group attached to it" adds `"reserve"`.
+- **Slots:** every slot of a reached group, repeat copies and slots that slot options and special rules add included. Each role in `from` becomes `to`; the slot keeps its tags, `units`, `unitWhen`, `required`, `repeat` and effects.
+- **A changed slot is a slot of its new role:** units of that role fill it (units of the old role don't), it grants as that role, its Prime options are those for that role (`slotRoles`), and `slot.is(role:…)` sees it. A unit's own role never changes, so `unit.is(role:…)`, `count(role:…)`, selector `roles` and `count` list rules count units as before.
+- **Not changed:** roles a slot option's `allowedRoles` lets in, and the roles a group's `addedSlotRoles` limits (an added slot's role is picked first, then changed).
+- **No chains:** all changes apply at once to the roles the records give, so `troop → support` and `support → heavy` together don't turn a Troop slot into a Heavy slot.
+- **Several sub-factions** taken by one contingent apply their changes together. Two that turn one role of a group into different roles are a list issue, which the checker can't see (it doesn't know they're taken together).
+- The rest of such a rule is usually a list rule: "may not include any Troop units" is a `count` rule on `roles: ["troop"]` with `scope: "contingent"` and `max: 0`.
+- **Checks:** game roles and group types (errors, with a hint); an empty `from` or `groupTypes`, and two entries turning one role into different roles in a group type both reach (errors); `to` in `from`, ids listed twice, the same change twice, and a `from` role that no slot of a reached group type has and no slot option or special rule adds (warnings).
 
 ### Several picks per faction (sub-faction groups)
 
@@ -766,6 +787,7 @@ The complete reference is `docs/specs/expression_language_spec_2026-10-17.md`; t
 - `upgrades`, `weapons`, `equipment`, `specialRules` or `groups` left out of a faction instead of `{}`.
 - A sub-faction record with the same kind and id as the parent's but no `overrides` entry.
 - Overriding a whole shared list only to add a few options; use `addOptions` (validator 2.12.0+).
+- Overriding group records to turn a sub-faction's slots into another role; use `slotRoleChanges` (validator 2.15.0+), which reaches only the contingent that took it.
 - An expression using a scope the field can't see, a verb the scope doesn't have, or `a-b` for subtraction.
 - Writing a rule as an expression when a typed form exists. The checker warns ("use `restrictions.exclusions`", "use a `resourceCap` list rule", …); do as it says.
 - No `defaultGroup` on a main faction, or one that isn't a root group of the game.

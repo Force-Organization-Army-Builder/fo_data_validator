@@ -7,6 +7,7 @@ import { readSource } from '../src/game_data/read_source';
 import { GroupTypeSchema } from '../src/game_data/schema';
 import { slotSources } from '../src/game_data/slot_sources';
 import { withAddedOptions } from '../src/game_data/added_options';
+import { changedSlotRoles } from '../src/game_data/slot_role_changes';
 import type { ModelEffect } from '../src/types';
 import {
     DataIssue,
@@ -3004,5 +3005,151 @@ describe('unit-type effects', () => {
             'warning factions/field-army.json groups/gun-line/effects/0/profiles: an empty anyOf matches no profile; leave it out to pick every profile',
             "warning factions/field-army.json groups/gun-line/effects/0/profiles: 'infantri' matches no unit type or sub-type (did you mean 'infantry'?)",
         ]);
+    });
+});
+
+describe('slot role changes (slotRoleChanges)', () => {
+    // assault-doctrine turns troop slots of a core or allied formation into support slots
+    const change = (
+        from: Array<string>,
+        to: string,
+        groupTypes?: Array<string>
+    ) => ({ ...(groupTypes && { groupTypes }), replace: { from, to } });
+
+    it("changes a slot's roles in place, for the group types reached", () => {
+        const assault = {
+            slotRoleChanges: [change(['troop'], 'support', ['core', 'allied'])],
+        };
+        assert.deepEqual(changedSlotRoles(['troop'], 'core', [assault]), {
+            roles: ['support'],
+            conflicts: [],
+        });
+        assert.deepEqual(
+            changedSlotRoles(['officer', 'troop', 'heavy'], 'allied', [assault])
+                .roles,
+            ['officer', 'support', 'heavy']
+        );
+        // a role then listed twice is kept at its first place
+        assert.deepEqual(
+            changedSlotRoles(['support', 'troop'], 'core', [assault]).roles,
+            ['support']
+        );
+        // not reached, or no role to change: the same roles back
+        const roles = ['troop'];
+        assert.equal(
+            changedSlotRoles(roles, 'reserve', [assault]).roles,
+            roles
+        );
+        const support = ['support'];
+        assert.equal(
+            changedSlotRoles(support, 'core', [assault]).roles,
+            support
+        );
+        assert.equal(changedSlotRoles(roles, 'core', [{}]).roles, roles);
+        // without groupTypes, every group of the contingent
+        assert.deepEqual(
+            changedSlotRoles(['troop'], 'reserve', [
+                { slotRoleChanges: [change(['troop'], 'heavy')] },
+            ]).roles,
+            ['heavy']
+        );
+    });
+
+    it('applies every change at once, so changes never chain', () => {
+        const subs = [
+            { slotRoleChanges: [change(['troop'], 'support')] },
+            { slotRoleChanges: [change(['support'], 'heavy')] },
+        ];
+        assert.deepEqual(changedSlotRoles(['troop'], 'core', subs).roles, [
+            'support',
+        ]);
+        assert.deepEqual(changedSlotRoles(['support'], 'core', subs).roles, [
+            'heavy',
+        ]);
+    });
+
+    it('reports a role two changes turn into different roles, keeping the first', () => {
+        const subs = [
+            { slotRoleChanges: [change(['troop'], 'support', ['core'])] },
+            { slotRoleChanges: [change(['troop'], 'officer')] },
+            { slotRoleChanges: [change(['troop'], 'support')] },
+        ];
+        assert.deepEqual(changedSlotRoles(['troop', 'heavy'], 'core', subs), {
+            roles: ['support', 'heavy'],
+            conflicts: ['troop'],
+        });
+        // the first change doesn't reach a reserve group, so the second is alone there
+        assert.deepEqual(
+            changedSlotRoles(['troop'], 'reserve', subs.slice(0, 2)),
+            {
+                roles: ['officer'],
+                conflicts: [],
+            }
+        );
+    });
+
+    it("checks roles and group types against the game's, with hints", async () => {
+        const issues = await issuesAfter((set) => {
+            sub(set, 'assault-doctrine').slotRoleChanges = [
+                change(['trop'], 'suport', ['cor']),
+                change([], 'support', []),
+            ];
+        });
+        assert.deepEqual(issues, [
+            "error sub-factions/assault-doctrine.json slotRoleChanges/0/groupTypes: unknown group type 'cor' (did you mean 'core'?); group types are declared in the game's groupTypes",
+            "error sub-factions/assault-doctrine.json slotRoleChanges/0/replace/from: unknown role 'trop' (did you mean 'troop'?); roles are declared in the game's roles",
+            "error sub-factions/assault-doctrine.json slotRoleChanges/0/replace/to: unknown role 'suport' (did you mean 'support'?); roles are declared in the game's roles",
+            'error sub-factions/assault-doctrine.json slotRoleChanges/1/groupTypes: reaches no group; leave groupTypes out to reach every group of the contingent',
+            'error sub-factions/assault-doctrine.json slotRoleChanges/1/replace/from: replace needs at least one role in from',
+        ]);
+    });
+
+    it('warns about a change that keeps a role, lists an id twice or changes nothing', async () => {
+        const issues = await issuesAfter((set) => {
+            sub(set, 'assault-doctrine').slotRoleChanges = [
+                change(['troop', 'troop', 'support'], 'support', [
+                    'core',
+                    'core',
+                ]),
+                change(['commander'], 'officer', ['reserve']),
+                // core groups have a commander slot
+                change(['commander'], 'officer', ['core', 'detachment']),
+            ];
+        });
+        assert.deepEqual(issues, [
+            "warning sub-factions/assault-doctrine.json slotRoleChanges/0/groupTypes: group type 'core' is listed more than once",
+            "warning sub-factions/assault-doctrine.json slotRoleChanges/0/replace/from: role 'troop' is listed more than once",
+            "warning sub-factions/assault-doctrine.json slotRoleChanges/0/replace: 'support' is in both from and to, so slots of that role keep it",
+            "warning sub-factions/assault-doctrine.json slotRoleChanges/1/replace/from: no slot of a reserve group has role 'commander', and no slot option or special rule adds one, so this changes nothing",
+        ]);
+    });
+
+    it('needs entries that reach one group type to agree on what a role becomes', async () => {
+        const issues = await issuesAfter((set) => {
+            sub(set, 'assault-doctrine').slotRoleChanges = [
+                change(['troop'], 'support', ['core', 'allied']),
+                change(['troop'], 'heavy', ['reserve']),
+                change(['troop'], 'officer', ['allied']),
+                change(['troop', 'heavy'], 'support'),
+            ];
+        });
+        assert.deepEqual(issues, [
+            "error sub-factions/assault-doctrine.json slotRoleChanges/2/replace: slotRoleChanges/0 turns role 'troop' into 'support' in some of the same groups, and a slot role can only become one role",
+            "warning sub-factions/assault-doctrine.json slotRoleChanges/3/replace: slotRoleChanges/0 already turns role 'troop' into 'support' in some of the same groups",
+            "error sub-factions/assault-doctrine.json slotRoleChanges/3/replace: slotRoleChanges/1 turns role 'troop' into 'heavy' in some of the same groups, and a slot role can only become one role",
+            "error sub-factions/assault-doctrine.json slotRoleChanges/3/replace: slotRoleChanges/2 turns role 'troop' into 'officer' in some of the same groups, and a slot role can only become one role",
+        ]);
+    });
+
+    it('leaves sub-factions taken together to the list, even when they disagree', async () => {
+        const issues = await issuesAfter((set) => {
+            sub(set, 'coastal-heritage').slotRoleChanges = [
+                change(['troop'], 'officer', ['core']),
+            ];
+            sub(set, 'highland-heritage').slotRoleChanges = [
+                change(['troop'], 'heavy', ['core']),
+            ];
+        });
+        assert.deepEqual(issues, []);
     });
 });

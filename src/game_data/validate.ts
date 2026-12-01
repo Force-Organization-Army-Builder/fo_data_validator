@@ -991,6 +991,7 @@ class Validator {
         );
         this.records(sub, scope);
         this.addedOptions(sub, parent, scope);
+        this.slotRoleChanges(sub, parent);
 
         if (!this.groupOf(sub, parent)) {
             const groups = [
@@ -1074,6 +1075,141 @@ class Validator {
                 this.option(path, option, scope, optionScopes);
             }
         }
+    }
+
+    /*
+     * A sub-faction's `slotRoleChanges` (validator 2.15.0): game roles and
+     * group types, one role turned into one role per group type, and a change
+     * that some slot it reaches can have
+     */
+    private slotRoleChanges(sub: SubFaction, parent: Faction) {
+        const changes = sub.slotRoleChanges ?? [];
+        if (!changes.length) return;
+        const game = this.set.game.data;
+        const roles = keys(game.roles);
+        const types = keys(game.groupTypes);
+        const slotRoles = this.slotRolesByGroupType(parent);
+        const addable = new Set([
+            ...this.addableSlotRoles(),
+            ...this.ruleSlotRoles(),
+        ]);
+
+        changes.forEach((change, i) => {
+            const at = `slotRoleChanges/${i}`;
+            const reach = change.groupTypes;
+            if (reach) {
+                if (!reach.length)
+                    this.report(
+                        `${at}/groupTypes`,
+                        'reaches no group; leave groupTypes out to reach every group of the contingent'
+                    );
+                this.duplicates(`${at}/groupTypes`, reach, 'group type');
+                for (const type of reach)
+                    if (!types.includes(type))
+                        this.report(
+                            `${at}/groupTypes`,
+                            `unknown group type '${type}'${didYouMean(type, types)}; group types are declared in the game's groupTypes`
+                        );
+            }
+
+            const { from, to } = change.replace;
+            const replaceAt = `${at}/replace`;
+            if (!from.length)
+                this.report(
+                    `${replaceAt}/from`,
+                    'replace needs at least one role in from'
+                );
+            this.duplicates(`${replaceAt}/from`, from, 'role');
+            for (const [field, id] of [
+                ...from.map((id) => ['from', id] as const),
+                ['to', to] as const,
+            ])
+                if (!roles.includes(id))
+                    this.report(
+                        `${replaceAt}/${field}`,
+                        `unknown role '${id}'${didYouMean(id, roles)}; roles are declared in the game's roles`
+                    );
+            if (from.includes(to))
+                this.report(
+                    replaceAt,
+                    `'${to}' is in both from and to, so slots of that role keep it`,
+                    'warning'
+                );
+
+            const reached = (reach ?? types).filter((t) => types.includes(t));
+            for (const role of new Set(from)) {
+                if (!roles.includes(role) || role === to || !reached.length)
+                    continue;
+                const held = reached.some((t) => slotRoles.get(t)?.has(role));
+                if (!held && !addable.has(role))
+                    this.report(
+                        `${replaceAt}/from`,
+                        `no slot of a ${reach ? `${reached.join(' or ')} ` : ''}group has role '${role}', and no slot option or special rule adds one, so this changes nothing`,
+                        'warning'
+                    );
+            }
+        });
+
+        // two entries that reach one group type must agree on what a role becomes
+        changes.forEach((b, j) => {
+            for (const [i, a] of changes.slice(0, j).entries()) {
+                const shared =
+                    !a.groupTypes ||
+                    !b.groupTypes ||
+                    a.groupTypes.some((t) => b.groupTypes!.includes(t));
+                if (!shared) continue;
+                for (const role of new Set(b.replace.from)) {
+                    if (!a.replace.from.includes(role)) continue;
+                    if (a.replace.to !== b.replace.to)
+                        this.report(
+                            `slotRoleChanges/${j}/replace`,
+                            `slotRoleChanges/${i} turns role '${role}' into '${a.replace.to}' in some of the same groups, and a slot role can only become one role`
+                        );
+                    else
+                        this.report(
+                            `slotRoleChanges/${j}/replace`,
+                            `slotRoleChanges/${i} already turns role '${role}' into '${b.replace.to}' in some of the same groups`,
+                            'warning'
+                        );
+                }
+            }
+        });
+    }
+
+    /*
+     * The roles of the slots of every group a contingent of the faction can
+     * hold, by group type: the game's groups, the faction's and its
+     * sub-factions'
+     */
+    private slotRolesByGroupType(parent: Faction): Map<string, Set<string>> {
+        const subs = this.set.subFactions
+            .map((s) => s.data)
+            .filter((s) => s.parent.faction === parent.id);
+        const byType = new Map<string, Set<string>>();
+        for (const records of [this.set.game.data, parent, ...subs])
+            for (const group of Object.values(records.groups ?? {})) {
+                const roles = byType.get(group.type) ?? new Set<string>();
+                for (const slot of group.slots)
+                    for (const role of slot.roles) roles.add(role);
+                byType.set(group.type, roles);
+            }
+        return byType;
+    }
+
+    /* Every role a special rule's `slots` may add, in the game and any loaded faction or sub-faction */
+    private ruleSlotRoles(): Set<string> {
+        const { game, factions, subFactions } = this.set;
+        return new Set(
+            [
+                game.data.specialRules,
+                ...factions.map((f) => f.data.specialRules),
+                ...subFactions.map((f) => f.data.specialRules),
+            ].flatMap((rules) =>
+                Object.values(rules ?? {}).flatMap((rule) =>
+                    (rule.slots ?? []).flatMap((slot) => slot.roleChoices)
+                )
+            )
+        );
     }
 
     /*
@@ -2727,15 +2863,7 @@ class Validator {
     /* Every role a slot option's slot effect may add, in the game and any loaded faction or sub-faction */
     private addableRoles?: Set<string>;
 
-    /* A group's `addedSlotRoles` (validator 2.6.0): game roles some slot option can add */
-    private addedSlotRoles(
-        path: string,
-        roles: ReadonlyArray<string> | undefined,
-        scope: Scope
-    ) {
-        if (!roles) return;
-        const at = `${path}/addedSlotRoles`;
-        this.duplicates(at, roles, 'role');
+    private addableSlotRoles(): Set<string> {
         if (!this.addableRoles) {
             const { game, factions, subFactions } = this.set;
             this.addableRoles = new Set(
@@ -2752,12 +2880,25 @@ class Validator {
                 )
             );
         }
+        return this.addableRoles;
+    }
+
+    /* A group's `addedSlotRoles` (validator 2.6.0): game roles some slot option can add */
+    private addedSlotRoles(
+        path: string,
+        roles: ReadonlyArray<string> | undefined,
+        scope: Scope
+    ) {
+        if (!roles) return;
+        const at = `${path}/addedSlotRoles`;
+        this.duplicates(at, roles, 'role');
+        const addable = this.addableSlotRoles();
         for (const role of roles) {
             if (!scope.game.roles[role]) {
                 this.known(at, 'role', role, keys(scope.game.roles));
                 continue;
             }
-            if (!this.addableRoles.has(role))
+            if (!addable.has(role))
                 this.report(
                     at,
                     `no slot option adds a '${role}' slot, so allowing it changes nothing`,

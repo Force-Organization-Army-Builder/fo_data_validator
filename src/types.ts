@@ -58,6 +58,8 @@ export type SubFaction = Infer<typeof S.SubFactionSchema>;
 export type SubFactionGroup = Infer<typeof S.SubFactionGroupSchema>;
 /** faction upgrade id → option id → option a sub-faction adds to it (validator 2.12.0) */
 export type AddedOptions = NonNullable<SubFaction['addOptions']>;
+/** A sub-faction's change of slot roles in its contingent (validator 2.15.0) */
+export type SlotRoleChange = Infer<typeof S.SlotRoleChangeSchema>;
 export type UnitModifier = Infer<typeof S.UnitModifierSchema>;
 export type UnitModifierAction = Infer<typeof S.UnitModifierActionSchema>;
 

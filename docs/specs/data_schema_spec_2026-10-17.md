@@ -189,7 +189,7 @@ Checks: a `tagOptions` key that isn't a game slot tag, or isn't among the slot's
 "resources":  { "reserve": { "id": "reserve", "name": "Reserve Points", "scope": "contingent", "message": "Too many Reserve and Elite Formations" } }
 ```
 
-- A filled slot grants what its first granting role `grants`.
+- A filled slot grants what its first granting role `grants` (after any sub-faction `slotRoleChanges`, §4.4).
 - A unit grants what its special rules `grant` (once per rule, rules a slot option gives it included). Amounts may be expressions with the `rule` scope: Quartermaster (X) is `{ "reserve": "rule.value() - 1" }` with `defaultValue: "2"`.
 - Each group spends its `cost` (the group's own, or its group type's). A group's cost in list resources (points) counts in the list's totals too.
 - A contingent below zero in a resource gets the resource's `message`.
@@ -230,6 +230,7 @@ A **sub-faction** (`SubFaction`) is a modifier of its parent:
 
 - Stat and special-rule effects may carry a `when` condition (`examples/full/sub-factions/veterans.json`).
 - **`addOptions`** (validator 2.12.0) adds options to the parent's shared lists without replacing them (§4.3).
+- **`slotRoleChanges`** (validator 2.15.0) turn slots of one role into slots of another in the contingent that took the sub-faction (§4.4).
 
 ### 4.1 Sub-faction groups
 
@@ -287,6 +288,33 @@ A sub-faction's **`addOptions`** (validator 2.12.0) maps ids of the parent's fac
 - **Checks (warnings):** an empty addition; an upgrade that no unit of the parent or its sub-factions references and no sub-faction's `addUpgrade` adds, so the additions are never offered.
 - **Scope of the other checks.** The sub-faction's own units are checked against the lists with its additions (a `default` may name an added option). The parent's units are checked against the parent's lists only, as with overrides, so a shared-option clash or a `mirrorOf` option-set mismatch that only an addition causes isn't reported.
 - **Saved lists** store picks by option id, so additions change nothing for existing picks. Moving options from an override into `addOptions` with the same ids keeps saved lists valid.
+
+### 4.4 Slot role changes
+
+A sub-faction's **`slotRoleChanges`** (validator 2.15.0) turn the slots of some roles into slots of another role, in the contingent that took the sub-faction: "a root group with this sub-faction replaces all of its Troop slots with Support slots".
+
+```json
+"slotRoleChanges": [
+    { "groupTypes": ["core", "allied"], "replace": { "from": ["troop"], "to": "support" } }
+]
+```
+
+- **Reach.** The groups of the contingent that took the sub-faction (its root group and the groups linked to it, §3.3) whose group type is in `groupTypes`. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group.
+- **Slots.** Every slot of a reached group: its own `slots`, each copy of a `repeat` slot, and slots that a slot option's `slot` effect or a special rule's `slots` (§7.1) adds there. Each of the slot's roles that is in `replace.from` is replaced by `replace.to` in place; a role then listed twice is kept at its first place. Everything else about the slot stays: `tags`, `tagOptions`, `units`, `unitWhen`, `required`, `repeat`, `source`, `when`, `effects`.
+- **Added slots.** The role of a slot an option adds is picked from `roleChoices`, narrowed by the group's `addedSlotRoles` (§7), and saved as picked; the change then applies to it like any slot. So `addedSlotRoles` judges the roles before the change.
+- **All at once.** Every change in force applies to the roles the records (or the pick) give, so changes never chain: `troop → support` with `support → heavy` turns Troop slots into Support slots and Support slots into Heavy slots.
+- **Several sub-factions.** The changes of every sub-faction a contingent took apply together. Two that turn one role of a slot into different roles are a list issue on the contingent, and until it's resolved the first in the sub-faction merge order (§4.1) applies. The checker doesn't report such pairs: co-takeability ignores `when`, and the game may allow them.
+- **What sees the changed roles:** everything that reads a slot's roles. Which units may fill the slot and which are offered for it (a unit fills a slot whose roles include the unit's `role`), what the filled slot grants (§3.8), which slot options it offers by their `slotRoles` (§3.8), `slot.is(role:…)` (expression spec §9.2) and the display. A slot option pick no longer offered is the usual stranded-option issue.
+- **What doesn't:** a unit's own `role`, so `unit.is(role:…)`, container `count(role:…)`, selector `roles`, `count` list rules, group `requires` and unit `limit` count units as before; and roles a slot option's `allowedRoles` effect lets in.
+- **Saved lists** store nothing new: the change follows from the sub-faction pick, and a unit whose role no longer fits its slot gets the usual role issue.
+- The package exports **`changedSlotRoles(roles, groupType, subFactions)`**: a slot's roles after the changes of `subFactions` (in merge order) that reach `groupType`, plus the roles two changes disagree on.
+
+Checks:
+
+- **Errors:** a `replace.from` or `replace.to` id that isn't one of the game's `roles`, or a `groupTypes` id that isn't one of its `groupTypes` (with a hint); an empty `from` or `groupTypes`; two entries of the sub-faction turning one role into different roles in a group type both reach.
+- **Warnings:** `to` also in `from`; an id listed twice in `from` or `groupTypes`; two entries making the same change in a group type both reach; a `from` role that no slot of a reached group type has (in the game's groups, the parent's or its sub-factions') and that no slot option's `slot` effect or special rule's `slots` can add, so the change does nothing.
+
+`examples/full`'s `assault-doctrine` turns the Troop slots of a core or allied formation into Support slots. `docs/proposals/slot-role-changes.md` gives the reasoning.
 
 ## 5. Units and profiles
 
@@ -596,7 +624,7 @@ A unit's upgrades hold options or references to faction upgrades, and may use `r
 ```
 
 - `type` is a game group type.
-- **Slots** have `roles` (one or more), optional `tags` (e.g. `prime`), `tagOptions` (validator 2.2.0: which categories of a tag's slot options the slot offers, §3.8), `required` (compulsory slots), `units` (a `UnitSelector`), `when`, `unitWhen` (validator 2.6.0, below), and **`repeat`**: the slot may be added more than once, each copy holding one unit. That covers a team of vehicles (`{ "min": 1 }`) and optional slots.
+- **Slots** have `roles` (one or more, which a sub-faction's `slotRoleChanges` may change in its contingent, §4.4), optional `tags` (e.g. `prime`), `tagOptions` (validator 2.2.0: which categories of a tag's slot options the slot offers, §3.8), `required` (compulsory slots), `units` (a `UnitSelector`), `when`, `unitWhen` (validator 2.6.0, below), and **`repeat`**: the slot may be added more than once, each copy holding one unit. That covers a team of vehicles (`{ "min": 1 }`) and optional slots.
 - `requires[].scope` is `contingent` (default) or `root`.
 - Groups may have `when`, `min` and `max`. `min` makes a group mandatory, e.g. a required veteran formation.
 - **`effects`** (validator 1.2.0): stat, special-rule, trait and slot-tag (§5.3) effects applied to every unit in the group, including units in slots a slot option adds. "Every unit in this group gains the Gun Line trait" is `"effects": [{ "kind": "trait", "add": ["Gun Line"] }]`. Each effect may carry `profiles` (stat, special-rule and, from validator 2.9.0, trait effects) and `when`.
