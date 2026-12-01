@@ -2897,3 +2897,112 @@ describe('model effects and sub-type effects', () => {
         );
     });
 });
+
+describe('unit-type effects', () => {
+    const fieldArmy = (set: GameDataSet) =>
+        set.factions.find((f) => f.data.id === 'field-army')!.data;
+    const groupEffects = (set: GameDataSet, effects: Array<unknown>) => {
+        fieldArmy(set).groups['gun-line'].effects = effects as Array<never>;
+    };
+    const toConstruct = { from: ['infantry'], to: 'construct' };
+
+    it('has one in the full example, on a sub-faction unit modifier with a profile filter', async () => {
+        const [set] = await sets(path.join(examples, 'full'));
+        const actions = sub(set, 'siege-doctrine').unitModifiers!['iron-drill']
+            .actions;
+        assert.ok(
+            actions.some(
+                (a) =>
+                    a.kind === 'unitType' &&
+                    a.profiles &&
+                    a.replace.to === 'construct'
+            )
+        );
+    });
+
+    it("checks a unit-type effect's ids against the game's unitTypes", async () => {
+        const issues = await issuesAfter((set) => {
+            groupEffects(set, [
+                {
+                    kind: 'unitType',
+                    replace: { from: ['infantr'], to: 'constructs' },
+                },
+                { kind: 'unitType', replace: { from: [], to: 'construct' } },
+                {
+                    kind: 'unitType',
+                    replace: { from: ['infantry', 'infantry'], to: 'vehicle' },
+                },
+                {
+                    kind: 'unitType',
+                    replace: { from: ['infantry', 'vehicle'], to: 'vehicle' },
+                },
+            ]);
+        });
+        assert.deepEqual(issues, [
+            "error factions/field-army.json groups/gun-line/effects/0/replace/from: unknown unit type 'infantr' (did you mean 'infantry'?); unit types are declared in the game's unitTypes",
+            "error factions/field-army.json groups/gun-line/effects/0/replace/to: unknown unit type 'constructs' (did you mean 'construct'?); unit types are declared in the game's unitTypes",
+            'error factions/field-army.json groups/gun-line/effects/1/replace/from: replace needs at least one unit type in from',
+            "warning factions/field-army.json groups/gun-line/effects/2/replace/from: unit type 'infantry' is listed more than once",
+            "warning factions/field-army.json groups/gun-line/effects/3/replace: 'vehicle' is in both from and to, so models of that type keep it",
+        ]);
+    });
+
+    it("lets a unit-type effect's when read the profile only with profiles, or inside a model effect", async () => {
+        const when = { if: 'profile.is(trait:field-army)', message: 'x' };
+        const issues = await issuesAfter((set) => {
+            groupEffects(set, [
+                { kind: 'unitType', replace: toConstruct, when },
+                {
+                    kind: 'unitType',
+                    profiles: { anyOf: ['infantry'] },
+                    replace: toConstruct,
+                    when,
+                },
+                {
+                    kind: 'model',
+                    effects: [{ kind: 'unitType', replace: toConstruct, when }],
+                },
+            ]);
+        });
+        assert.deepEqual(issues, [
+            "error factions/field-army.json groups/gun-line/effects/0/when: 'profile' isn't available here (allowed: contingent, group, list, main, root, slot, unit)",
+        ]);
+    });
+
+    it('takes a unit-type effect on an upgrade option, a list choice value, listEffects, a slot and a slot option', async () => {
+        const issues = await issuesAfter((set) => {
+            const effect = { kind: 'unitType' as const, replace: toConstruct };
+            const option = fieldArmy(set).units['squad'].upgrades![
+                'squad-options'
+            ].options['grenades'] as { effects?: Array<unknown> };
+            option.effects = [...(option.effects ?? []), effect];
+            const value = set.game.data.choices!['stance'].values['offensive'];
+            value.effects = [...(value.effects ?? []), effect];
+            fieldArmy(set).groups['gun-line'].listEffects = [
+                { effects: [effect] },
+            ];
+            fieldArmy(set).groups['gun-line'].slots[0].effects = [effect];
+            set.game.data.slotOptions!['extra-support'].effects!.push({
+                ...effect,
+                profiles: { anyOf: ['sergeant'] },
+            });
+        });
+        assert.deepEqual(issues, []);
+    });
+
+    it("checks a unit-type effect's profile filter as every profile filter", async () => {
+        const issues = await issuesAfter((set) => {
+            groupEffects(set, [
+                {
+                    kind: 'unitType',
+                    profiles: { anyOf: [], noneOf: ['infantri'] },
+                    replace: toConstruct,
+                },
+            ]);
+        });
+        assert.deepEqual(issues, [
+            'warning factions/field-army.json groups/gun-line/effects/0/profiles: an empty anyOf matches no profile; leave it out to pick every profile',
+            "warning factions/field-army.json groups/gun-line/effects/0/profiles: 'infantri' matches no unit type or sub-type (did you mean 'infantry'?)",
+        ]);
+    });
+});

@@ -46,7 +46,12 @@
             "name": "Infantry",
             "description": "Moves through difficult ground without penalty and may hold objectives."
         },
-        "vehicle": { "id": "vehicle", "name": "Vehicle" }
+        "vehicle": { "id": "vehicle", "name": "Vehicle" },
+        "construct": {
+            "id": "construct",
+            "name": "Construct",
+            "description": "Never takes morale tests, but may not hold objectives."
+        }
     },
     "subTypes": {
         "line": {

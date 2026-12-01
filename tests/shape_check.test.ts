@@ -97,7 +97,7 @@ describe('checkShapes', () => {
             };
         });
         assert.deepEqual(issues, [
-            "units/squad/upgrades/squad-options/options/grenades/effects/0/kind: Invalid discriminator value. Expected 'stat' | 'specialRule' | 'trait' | 'subType' | 'slotTag'",
+            "units/squad/upgrades/squad-options/options/grenades/effects/0/kind: Invalid discriminator value. Expected 'stat' | 'specialRule' | 'trait' | 'subType' | 'unitType' | 'slotTag'",
         ]);
     });
 
@@ -593,8 +593,8 @@ describe('model effects and sub-type effects', () => {
             );
         });
         assert.deepEqual(issues, [
-            "slotOptions/lead-construct/effects/0/effects/2/kind: a model effect's effects are stat, specialRule, trait and subType effects on the split-off model; a model effect can't go inside one",
-            "slotOptions/lead-construct/effects/0/effects/3/kind: a model effect's effects are stat, specialRule, trait and subType effects on the split-off model; a slotTag effect can't go inside one",
+            "slotOptions/lead-construct/effects/0/effects/2/kind: a model effect's effects are stat, specialRule, trait, subType and unitType effects on the split-off model; a model effect can't go inside one",
+            "slotOptions/lead-construct/effects/0/effects/3/kind: a model effect's effects are stat, specialRule, trait, subType and unitType effects on the split-off model; a slotTag effect can't go inside one",
         ]);
     });
 
@@ -642,6 +642,65 @@ describe('model effects and sub-type effects', () => {
             issues[1].startsWith(
                 'slotOptions/lead-construct/effects/0/effects/1/add/0: '
             ) && issues[1].includes('kebab-case')
+        );
+    });
+});
+
+describe('unit-type effects', () => {
+    type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const unitType = {
+        kind: 'unitType',
+        replace: { from: ['infantry'], to: 'construct' },
+    };
+
+    it('takes a unit-type effect everywhere a subType effect goes, and inside a model effect', async () => {
+        const all = await files();
+        const game = all.find((f) => f.kind === 'GameSystem')!.data as Loose;
+        const faction = all.find((f) => f.kind === 'Faction')!.data as Loose;
+        const sub = all.find((f) => f.kind === 'SubFaction')!.data as Loose;
+        const aimed = { ...unitType, profiles: { anyOf: ['sergeant'] } };
+        faction.units.squad.upgrades['squad-options'].options.grenades.effects =
+            [unitType];
+        game.choices.stance.values.offensive.effects = [unitType];
+        faction.groups['gun-line'].listEffects = [{ effects: [unitType] }];
+        faction.groups['gun-line'].effects = [aimed];
+        faction.groups['gun-line'].slots[0].effects = [unitType];
+        Object.values(sub.unitModifiers as Loose)[0].actions.push(aimed);
+        game.slotOptions['extra-support'].effects.push(unitType, aimed);
+        game.slotOptions['lead-construct'].effects[0].effects.push(unitType);
+        assert.deepEqual(checkShapes(all), []);
+    });
+
+    it('needs replace with from and to, slug ids, and no profiles inside a model effect', async () => {
+        const all = await files();
+        const game = all.find((f) => f.kind === 'GameSystem')!.data as Loose;
+        game.slotOptions['extra-support'].effects.push(
+            { kind: 'unitType' },
+            { kind: 'unitType', replace: { from: ['infantry'] } },
+            {
+                kind: 'unitType',
+                replace: { from: ['Infantry'], to: 'construct' },
+            }
+        );
+        game.slotOptions['lead-construct'].effects[0].effects.push({
+            ...unitType,
+            profiles: { anyOf: ['vehicle'] },
+        });
+        const issues = checkShapes(all).map((i) => `${i.path}: ${i.message}`);
+        assert.equal(issues.length, 4, issues.join('\n'));
+        assert.deepEqual(issues.slice(0, 2), [
+            "slotOptions/extra-support/effects/1: missing required property 'replace'",
+            "slotOptions/extra-support/effects/2/replace: missing required property 'to'",
+        ]);
+        assert.ok(
+            issues[2].startsWith(
+                'slotOptions/extra-support/effects/3/replace/from/0: '
+            ) && issues[2].includes('kebab-case')
+        );
+        assert.equal(
+            issues[3],
+            "slotOptions/lead-construct/effects/0/effects/2/profiles: an effect inside a model effect has no `profiles`: it reaches the split-off model only. To choose where the model comes from, give the model effect's own `profiles`"
         );
     });
 });

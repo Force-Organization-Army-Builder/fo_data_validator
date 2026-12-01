@@ -49,6 +49,7 @@ import type {
     SubTypeEffect,
     TraitEffect,
     SubFactionGroup,
+    UnitTypeEffect,
     Unit,
     UnitExclusion,
     UnitSelectorOrRef,
@@ -2001,6 +2002,7 @@ class Validator {
             | SpecialRuleEffect
             | TraitEffect
             | SubTypeEffect
+            | UnitTypeEffect
             | SlotTagEffect
             | ModelEffect,
         scope: Scope,
@@ -2013,6 +2015,11 @@ class Validator {
             scopes = scopes.filter((s) => s !== 'profile');
         } else if (effect.kind === 'subType') {
             this.subTypeEffect(path, effect);
+            if (!effect.profiles && !onModel)
+                scopes = scopes.filter((s) => s !== 'profile');
+        } else if (effect.kind === 'unitType') {
+            this.unitTypeEffect(path, effect);
+            // without `profiles` it changes the whole unit: no profile to look at
             if (!effect.profiles && !onModel)
                 scopes = scopes.filter((s) => s !== 'profile');
         } else if (effect.kind === 'stat') {
@@ -2131,6 +2138,34 @@ class Validator {
                     `'${id}' is both given and taken away`,
                     'warning'
                 );
+    }
+
+    /* A unit-type effect (validator 2.14.0): ids of the game's `unitTypes` */
+    private unitTypeEffect(path: string, effect: UnitTypeEffect) {
+        const { from, to } = effect.replace;
+        const at = `${path}/replace`;
+        const declared = keys(this.set.game.data.unitTypes);
+        if (!from.length)
+            this.report(
+                `${at}/from`,
+                'replace needs at least one unit type in from'
+            );
+        this.duplicates(`${at}/from`, from, 'unit type');
+        for (const [field, id] of [
+            ...from.map((id) => ['from', id] as const),
+            ['to', to] as const,
+        ])
+            if (!declared.includes(id))
+                this.report(
+                    `${at}/${field}`,
+                    `unknown unit type '${id}'${didYouMean(id, declared)}; unit types are declared in the game's unitTypes`
+                );
+        if (from.includes(to))
+            this.report(
+                at,
+                `'${to}' is in both from and to, so models of that type keep it`,
+                'warning'
+            );
     }
 
     /* A slotTag effect (validator 2.2.0): game-declared tags, and categories some option of them has */

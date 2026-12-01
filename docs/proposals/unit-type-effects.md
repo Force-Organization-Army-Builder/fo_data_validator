@@ -1,6 +1,6 @@
 # Proposal: effects that change a unit type
 
-Status: **proposed**, for validator 2.14.0. Written against validator 2.13.0 and the Force Org app as of 2026-11-30.
+Status: **Option A implemented in validator 2.14.0** (see `CHANGELOG.md`, the authoring guide's Effects and the data schema spec §5.7). The app side is still to do. Written against validator 2.13.0 and the Force Org app as of 2026-11-30.
 
 A data source has rules that change the **unit type** of some models: "models of type A become type B". No effect can do that today. Stat, special-rule, trait, sub-type and `model` effects all leave a profile's type alone, and a unit type is not a tag, so a `subType` effect can't stand in for it. This proposal adds an effect for it, with the design options, a recommendation, what later steps see, the checks and the app impact. The examples use `examples/full` vocabulary: the Field Army's Infantry units with the Field Army trait, and a new `construct` unit type. The motivating rule is described generically.
 

@@ -252,7 +252,7 @@ export const TraitEffectSchema = z
     .strictObject({
         kind: z.literal('trait'),
         profiles: ProfileFilterSchema.optional().describe(
-            "(validator 2.9.0) the profiles whose models the effect changes: `add` gives the traits to each picked profile, and `remove` / `replace` take them from it (a trait of the whole unit stays on the profiles not picked). Its `when` may then use `profile`, checked per profile. Left out, the effect changes the whole unit"
+            '(validator 2.9.0) the profiles whose models the effect changes: `add` gives the traits to each picked profile, and `remove` / `replace` take them from it (a trait of the whole unit stays on the profiles not picked). Its `when` may then use `profile`, checked per profile. Left out, the effect changes the whole unit'
         ),
         add: z
             .array(z.string())
@@ -325,10 +325,36 @@ export const SubTypeEffectSchema = z
         "(validator 2.10.0) gives or takes away sub-types: `remove`, then `add`. Later effects' profile filters, selectors and `tag:` references see the result; the gear engine (default gear, per-model upgrades, `excludeProfiles`) doesn't, and keeps reading the tags the unit record and sub-faction unit modifiers give. Needs the game's `subTypes`. In a slot option's `effects` (validator 2.11.0), the last step, it reaches that option's later effects, list rules, other expressions' `tag:` references and the unit's display, not earlier steps"
     );
 
+export const UnitTypeEffectSchema = z
+    .strictObject({
+        kind: z.literal('unitType'),
+        profiles: ProfileFilterSchema.optional().describe(
+            "the profiles whose models may change type, matched on their type and tags as they stand; its `when` may then use `profile`, checked per profile. Left out, the whole unit: its own `type` and each profile's own `type`"
+        ),
+        replace: z
+            .strictObject({
+                from: z
+                    .array(SlugSchema)
+                    .describe(
+                        'ids of game `unitTypes`: a model of one of these types changes type'
+                    ),
+                to: SlugSchema.describe(
+                    'the id of the game `unitTypes` entry those models take instead'
+                ),
+            })
+            .describe(
+                'each model (with `profiles`, of a picked profile) whose type is one of `from` gets type `to`; other models keep theirs, e.g. `{ "from": ["infantry"], "to": "construct" }`'
+            ),
+        when: ConditionSchema.optional(),
+    })
+    .describe(
+        "(validator 2.14.0) changes the unit type of some models: without `profiles` the unit's own `type` and each profile's own `type`, with it the picked profiles' `type`. When every profile ends up with type `to`, the unit's own `type` becomes `to` too. Later effects' profile filters, selectors and `type:` references see the result; the gear engine (default gear, per-model upgrades, `excludeProfiles`) sees it only from sub-faction unit modifiers, as for sub-types. The unit's role, templates and stats don't change"
+    );
+
 /*
  * An effect on the model a `model` effect splits off: the stat, special-rule,
- * trait and sub-type effects without `profiles`, since they reach that model
- * only
+ * trait, sub-type and unit-type effects without `profiles`, since they reach
+ * that model only
  */
 const onSplitModel = <T extends z.ZodRawShape>(shape: T, description: string) =>
     z
@@ -346,7 +372,7 @@ export const SplitModelEffectSchema = z.discriminatedUnion(
     [
         onSplitModel(
             StatEffectSchema.omit({ profiles: true }).shape,
-            "stat changes to the split-off model; its `when` may use `profile`, meaning that model"
+            'stat changes to the split-off model; its `when` may use `profile`, meaning that model'
         ),
         onSplitModel(
             SpecialRuleEffectSchema.omit({ profiles: true }).shape,
@@ -354,11 +380,15 @@ export const SplitModelEffectSchema = z.discriminatedUnion(
         ),
         onSplitModel(
             TraitEffectSchema.omit({ profiles: true }).shape,
-            "traits the split-off model gains or loses, as its own; its `when` may use `profile`, meaning that model"
+            'traits the split-off model gains or loses, as its own; its `when` may use `profile`, meaning that model'
         ),
         onSplitModel(
             SubTypeEffectSchema.omit({ profiles: true }).shape,
-            "sub-types the split-off model gains or loses, as its own `tags`"
+            'sub-types the split-off model gains or loses, as its own `tags`'
+        ),
+        onSplitModel(
+            UnitTypeEffectSchema.omit({ profiles: true }).shape,
+            "(validator 2.14.0) the split-off model's type becomes `replace.to` if it is one of `replace.from`"
         ),
     ],
     {
@@ -366,7 +396,7 @@ export const SplitModelEffectSchema = z.discriminatedUnion(
             const kind = (issue.input as { kind?: unknown } | undefined)?.kind;
             return typeof kind === 'string' &&
                 ['model', 'slotTag', 'slot', 'allowedRoles'].includes(kind)
-                ? `a model effect's effects are stat, specialRule, trait and subType effects on the split-off model; a ${kind} effect can't go inside one`
+                ? `a model effect's effects are stat, specialRule, trait, subType and unitType effects on the split-off model; a ${kind} effect can't go inside one`
                 : undefined;
         },
     }
@@ -412,7 +442,7 @@ export const SlotSourceSchema = z
                 "units of these sub-factions of `faction` may fill the slot too (`any` = every one loaded), whether or not the contingent took them; left out, only the faction's own units"
             ),
         units: UnitSelectorOrRefSchema.optional().describe(
-            "(validator 2.8.0) only matching units of this faction (and its listed sub-factions) may fill the slot, as well as matching the slot's own `units`; its `unitIds` are this entry's units. E.g. `{ \"unitIds\": [\"battle-construct\"] }` for \"or only these units of B\""
+            '(validator 2.8.0) only matching units of this faction (and its listed sub-factions) may fill the slot, as well as matching the slot\'s own `units`; its `unitIds` are this entry\'s units. E.g. `{ "unitIds": ["battle-construct"] }` for "or only these units of B"'
         ),
     })
     .describe(
@@ -451,15 +481,16 @@ const kindOf = (input: unknown) =>
     (input as { kind?: unknown } | undefined)?.kind;
 
 /*
- * The effects on a unit plus `subType` (validator 2.10.0) and `slotTag`
- * (validator 2.2.0), which tags the slot holding the unit: allowed everywhere
- * a unit effect is. Slot options take `subType` (validator 2.11.0) but not
- * `slotTag`: they are applied last, so a tag they added could never offer
- * anything
+ * The effects on a unit plus `subType` (validator 2.10.0), `unitType`
+ * (validator 2.14.0) and `slotTag` (validator 2.2.0), which tags the slot
+ * holding the unit: allowed everywhere a unit effect is. Slot options take
+ * `subType` (validator 2.11.0) and `unitType` but not `slotTag`: they are
+ * applied last, so a tag they added could never offer anything
  */
 const heldEffects = [
     ...unitEffects,
     SubTypeEffectSchema,
+    UnitTypeEffectSchema,
     SlotTagEffectSchema,
 ] as const;
 const heldEffect = () =>
@@ -1322,7 +1353,7 @@ export const GroupSchema = z.strictObject({
         .array(SlugSchema)
         .optional()
         .describe(
-            '(validator 2.6.0) the only roles the `slot` effects of slot options picked in this group\'s slots may add: each effect\'s `roleChoices` is narrowed to them, and an option left with none isn\'t offered. `[]` = no option that adds a slot; left out, no limit'
+            "(validator 2.6.0) the only roles the `slot` effects of slot options picked in this group's slots may add: each effect's `roleChoices` is narrowed to them, and an option left with none isn't offered. `[]` = no option that adds a slot; left out, no limit"
         ),
     listEffects: z
         .array(GroupListEffectsSchema)
@@ -1358,6 +1389,7 @@ export const SlotOptionEffectSchema = z.discriminatedUnion(
     [
         ...unitEffects,
         SubTypeEffectSchema,
+        UnitTypeEffectSchema,
         ModelEffectSchema,
         SlotEffectSchema,
         AllowedRolesEffectSchema,
@@ -1550,12 +1582,18 @@ export const FactionSchema = z.strictObject({
 export const UnitModifierActionSchema = z.discriminatedUnion(
     'kind',
     [
-    z.strictObject({ kind: z.literal('addUpgrade'), upgradeId: SlugSchema }),
-    z
-        .strictObject({ kind: z.literal('unavailable'), message: z.string() })
-        .describe(
-            "the matched units can't be taken (e.g. a sub-faction's banned vehicles)"
-        ),
+        z.strictObject({
+            kind: z.literal('addUpgrade'),
+            upgradeId: SlugSchema,
+        }),
+        z
+            .strictObject({
+                kind: z.literal('unavailable'),
+                message: z.string(),
+            })
+            .describe(
+                "the matched units can't be taken (e.g. a sub-faction's banned vehicles)"
+            ),
         ...heldEffects,
     ],
     {

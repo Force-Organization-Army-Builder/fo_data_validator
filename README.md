@@ -189,6 +189,8 @@ Data that uses a sub-faction's `addOptions` needs validator **2.12.0** or later,
 
 Data that uses `groups` on a stat template needs validator **2.13.0** or later, and an app that supports it.
 
+Data that uses a `unitType` effect needs validator **2.14.0** or later, and an app that supports it.
+
 Data that declares `minValidatorVersion` needs validator **1.14.0** or later. From 1.14.0 every id, record key and `@selector` reference must be lowercase kebab-case.
 
 ## Releasing
