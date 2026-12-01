@@ -19,6 +19,22 @@
             "broadsword": { "id": "broadsword", "name": "Broadsword", "cost": { "points": 4 }, "weaponRefs": ["broadsword"] }
         }
     },
+    "unitModifiers": {
+        "highland-marksmen": {
+            "id": "highland-marksmen",
+            "name": "Highland Marksmen",
+            "description": "Squads keep their rifles: a rifle may be exchanged only for an item from the sidearms list. The sergeant can't take twin blades, whose exchange takes the rifle.",
+            "selector": { "unitIds": ["squad"] },
+            "actions": [
+                {
+                    "kind": "lockGear",
+                    "gear": [{ "kind": "weapon", "id": "rifle" }],
+                    "except": ["sidearms"],
+                    "message": "Highland squads exchange their rifles only for sidearms"
+                }
+            ]
+        }
+    },
     "specialRules": {
         "local-knowledge": {
             "id": "local-knowledge",

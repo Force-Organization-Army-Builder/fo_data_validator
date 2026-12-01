@@ -193,6 +193,8 @@ Data that uses a `unitType` effect needs validator **2.14.0** or later, and an a
 
 Data that uses a sub-faction's `slotRoleChanges` needs validator **2.15.0** or later, and an app that supports it.
 
+Data that uses a `lockGear` unit-modifier action needs validator **2.16.0** or later, and an app that supports it.
+
 Data that declares `minValidatorVersion` needs validator **1.14.0** or later. From 1.14.0 every id, record key and `@selector` reference must be lowercase kebab-case.
 
 ## Releasing

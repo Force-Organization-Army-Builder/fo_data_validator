@@ -756,3 +756,64 @@ describe('slot role changes', () => {
         assert.deepEqual(issues, ['slotRoleChanges']);
     });
 });
+
+describe('gear locks', () => {
+    type Loose = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const modifier = (sub: Loose, actions: Array<unknown>) => {
+        sub.unitModifiers = {
+            lock: { id: 'lock', name: 'Lock', selector: {}, actions },
+        };
+    };
+
+    it('takes lockGear in a unit modifier, with or without except and message', async () => {
+        const all = await files();
+        const sub = all.find((f) => f.kind === 'SubFaction')!.data as Loose;
+        modifier(sub, [
+            { kind: 'lockGear', gear: [{ kind: 'weapon', id: 'rifle' }] },
+            {
+                kind: 'lockGear',
+                gear: [{ kind: 'equipment', id: 'rations' }],
+                except: ['sidearms'],
+                message: 'Keep the rations',
+            },
+        ]);
+        assert.deepEqual(checkShapes(all), []);
+    });
+
+    it('needs gear refs and slug except ids, and no unknown keys', async () => {
+        const all = await files();
+        const sub = all.find((f) => f.kind === 'SubFaction')!.data as Loose;
+        modifier(sub, [
+            { kind: 'lockGear' },
+            { kind: 'lockGear', gear: ['rifle'] },
+            { kind: 'lockGear', gear: [], except: ['Sidearms'] },
+            { kind: 'lockGear', gear: [], profiles: { anyOf: ['sergeant'] } },
+        ]);
+        const issues = checkShapes(all).map((i) => `${i.path}: ${i.message}`);
+        assert.equal(issues.length, 4, issues.join('\n'));
+        const base = 'unitModifiers/lock/actions';
+        assert.equal(issues[0], `${base}/0: missing required property 'gear'`);
+        assert.ok(issues[1].startsWith(`${base}/1/gear/0`), issues[1]);
+        assert.ok(
+            issues[2].startsWith(`${base}/2/except/0: `) &&
+                issues[2].includes('kebab-case'),
+            issues[2]
+        );
+        assert.ok(issues[3].startsWith(`${base}/3`), issues[3]);
+    });
+
+    it("isn't an effect", async () => {
+        const all = await files();
+        const faction = all.find((f) => f.kind === 'Faction')!.data as Loose;
+        const option = Object.values(
+            faction.upgrades as Record<string, Loose>
+        )[0].options;
+        const first = Object.values(option as Record<string, Loose>)[0];
+        first.effects = [
+            { kind: 'lockGear', gear: [{ kind: 'weapon', id: 'rifle' }] },
+        ];
+        const issues = checkShapes(all).map((i) => i.path);
+        assert.equal(issues.length, 1, issues.join('\n'));
+    });
+});

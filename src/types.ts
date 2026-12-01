@@ -62,6 +62,8 @@ export type AddedOptions = NonNullable<SubFaction['addOptions']>;
 export type SlotRoleChange = Infer<typeof S.SlotRoleChangeSchema>;
 export type UnitModifier = Infer<typeof S.UnitModifierSchema>;
 export type UnitModifierAction = Infer<typeof S.UnitModifierActionSchema>;
+/** A unit-modifier action locking gear to some upgrades (validator 2.16.0) */
+export type LockGearAction = Infer<typeof S.LockGearActionSchema>;
 
 export type Unit = Infer<typeof S.UnitSchema>;
 export type CompositionBlock = Infer<typeof S.CompositionBlockSchema>;

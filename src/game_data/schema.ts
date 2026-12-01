@@ -1579,6 +1579,31 @@ export const FactionSchema = z.strictObject({
         ),
 });
 
+export const LockGearActionSchema = z
+    .strictObject({
+        kind: z.literal('lockGear'),
+        gear: z
+            .array(GearRefSchema)
+            .describe(
+                'the gear locked: weapons or equipment of the faction (sub-faction merged in)'
+            ),
+        except: z
+            .array(SlugSchema)
+            .optional()
+            .describe(
+                "ids of upgrades whose picks may still take the gear: a unit upgrade with that id, a sub-faction `addUpgrade` copy of the faction upgrade with that id, or options reached through a reference to it. Left out, the gear can't be exchanged at all"
+            ),
+        message: z
+            .string()
+            .optional()
+            .describe(
+                'shown to players on a locked option and on a pick of one, e.g. `Highland squads exchange their rifles only for sidearms`. Left out, the app writes one from the gear and `except`'
+            ),
+    })
+    .describe(
+        "(validator 2.16.0) the matched units' picks may take this gear off only through the `except` upgrades: every other non-default option that would take it isn't offered, and a pick of one is a list issue. An option takes the gear when its upgrade's `default` option gives it (picking another displaces it), when its upgrade `replaces` a sibling whose `default` gives it, through its upgrade's `swapFrom` (without `swaps` of its own), or through its own `swaps`; not when it gives the gear back itself. The default option is never locked. Static: it doesn't depend on what the unit holds at the moment"
+    );
+
 export const UnitModifierActionSchema = z.discriminatedUnion(
     'kind',
     [
@@ -1594,6 +1619,7 @@ export const UnitModifierActionSchema = z.discriminatedUnion(
             .describe(
                 "the matched units can't be taken (e.g. a sub-faction's banned vehicles)"
             ),
+        LockGearActionSchema,
         ...heldEffects,
     ],
     {
