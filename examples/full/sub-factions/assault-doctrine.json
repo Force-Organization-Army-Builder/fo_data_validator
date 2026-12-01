@@ -9,7 +9,7 @@
         "if": "not main.is(subfaction:siege-doctrine)",
         "message": "Not for an army whose main contingent follows the Siege Doctrine"
     },
-    "description": "Doctrines are in a max-1 group, so both may define `drill` differently. The Troop slots of an Assault Doctrine contingent's core or allied formation are Support slots.",
+    "description": "Doctrines are in a max-1 group, so both may define `drill` differently. The Troop slots of an Assault Doctrine contingent's allied formation are Support slots; its core formation keeps its Troop slots, so a main contingent can still meet the game's Troop rules.",
     "specialRules": {
         "drill": {
             "id": "drill",
@@ -19,7 +19,7 @@
     },
     "slotRoleChanges": [
         {
-            "groupTypes": ["core", "allied"],
+            "groupTypes": ["allied"],
             "replace": { "from": ["troop"], "to": "support" }
         }
     ]

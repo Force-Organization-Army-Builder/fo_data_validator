@@ -314,7 +314,7 @@ Checks:
 - **Errors:** a `replace.from` or `replace.to` id that isn't one of the game's `roles`, or a `groupTypes` id that isn't one of its `groupTypes` (with a hint); an empty `from` or `groupTypes`; two entries of the sub-faction turning one role into different roles in a group type both reach.
 - **Warnings:** `to` also in `from`; an id listed twice in `from` or `groupTypes`; two entries making the same change in a group type both reach; a `from` role that no slot of a reached group type has (in the game's groups, the parent's or its sub-factions') and that no slot option's `slot` effect or special rule's `slots` can add, so the change does nothing.
 
-`examples/full`'s `assault-doctrine` turns the Troop slots of a core or allied formation into Support slots. `docs/proposals/slot-role-changes.md` gives the reasoning.
+`examples/full`'s `assault-doctrine` turns the Troop slots of an allied formation into Support slots. Units keep their role, so a list rule or group `max` that counts units of the old role still counts them, and a change that leaves a contingent no slot of that role can make such a rule impossible to meet there; the example leaves the core formation alone for that reason. `docs/proposals/slot-role-changes.md` gives the reasoning.
 
 ## 5. Units and profiles
 
