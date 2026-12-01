@@ -100,9 +100,11 @@ export type TraitEffect = Infer<typeof S.TraitEffectSchema>;
 export type SlotTagEffect = Infer<typeof S.SlotTagEffectSchema>;
 /** Gives or takes away sub-types, of the unit or (with `profiles`) some profiles (validator 2.10.0) */
 export type SubTypeEffect = Infer<typeof S.SubTypeEffectSchema>;
+/** Changes the unit type of the models whose type is one of `replace.from` (validator 2.14.0) */
+export type UnitTypeEffect = Infer<typeof S.UnitTypeEffectSchema>;
 /** Splits one model (or `count`) off its profile and gives it its own effects (validator 2.10.0) */
 export type ModelEffect = Infer<typeof S.ModelEffectSchema>;
-/** An effect inside a `model` effect: a stat, special-rule, trait or sub-type effect without `profiles` */
+/** An effect inside a `model` effect: a stat, special-rule, trait, sub-type or unit-type effect without `profiles` */
 export type SplitModelEffect = Infer<typeof S.SplitModelEffectSchema>;
 
 export type Group = Infer<typeof S.GroupSchema>;

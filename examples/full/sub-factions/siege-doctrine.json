@@ -11,5 +11,20 @@
             "name": "Drill",
             "text": "Siege drill: re-roll 1s to hit buildings."
         }
+    },
+    "unitModifiers": {
+        "iron-drill": {
+            "id": "iron-drill",
+            "name": "Iron Drill",
+            "description": "Every Infantry model with the Field Army trait replaces the Infantry type with the Construct type.",
+            "selector": { "traits": ["Field Army"], "profiles": { "anyOf": ["infantry"] } },
+            "actions": [
+                {
+                    "kind": "unitType",
+                    "profiles": { "anyOf": ["infantry"] },
+                    "replace": { "from": ["infantry"], "to": "construct" }
+                }
+            ]
+        }
     }
 }

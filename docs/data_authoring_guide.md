@@ -415,6 +415,23 @@ A **sub-type effect** (validator ≥2.10.0) gives or takes away sub-types, which
 - Allowed where a slot-tag effect is, and (validator ≥2.11.0) directly in a slot option's `effects`, for rules such as "all models in the unit in this slot gain the Elite sub-type": `{ "kind": "subType", "add": ["elite"] }`, or with `profiles` only the picked profiles. Slot options apply last, so a sub-type one gives reaches that option's later effects, list rules, `tag:` references in other expressions and the unit's display, but not the group's or the slot's effects, the slot options offered, or the gear engine. To give one model a sub-type, put it inside a `model` effect (below). Data with a sub-type effect directly in a slot option should set `"minValidatorVersion": "2.11.0"`.
 - `examples/full`'s `seasoned-sergeants` (veterans) makes a squad's sergeants Elite, and the game's `proven-veterans` slot option makes a whole troop unit Elite.
 
+A **unit-type effect** (validator ≥2.14.0) changes the unit type of some models, for rules such as "every Infantry model with the Field Army trait replaces the Infantry type with the Construct type". `replace.from` lists game `unitTypes` ids and `replace.to` is one: every model whose type is one of `from` gets `to`, and other models keep theirs. Without `profiles` it changes the unit's own `type` and each profile's own `type`, and its `when` can't use `profile`; with it, only the picked profiles' models, and its `when` may use `profile`:
+
+```json
+{ "kind": "unitType", "replace": { "from": ["infantry"], "to": "construct" } }
+{ "kind": "unitType", "profiles": { "anyOf": ["infantry"] },
+  "replace": { "from": ["infantry"], "to": "construct" },
+  "when": { "if": "profile.is(trait:field-army)", "message": "Only Field Army models" } }
+```
+
+- When every profile of the unit ends up with type `to`, the unit's own `type` becomes `to` too, so `unit.is(type:infantry)` and `count(type:infantry)` no longer find a unit whose models all changed. A unit whose models partly changed holds both types.
+- Later effects' profile filters, selectors and `type:` references see the new type. **Order matters:** an effect that picks the models by their old type (`profiles: { "anyOf": ["infantry"] }`) must come before the unit-type effect in a modifier's `actions`, or it no longer picks them.
+- The gear engine sees it only from sub-faction unit modifiers, as for sub-types: there, `excludeProfiles` matches the new type; from an option, group, slot, list choice or slot option it never changes which models hold gear.
+- It doesn't change the unit's role (or the slots it fills), its profiles' templates and stats, its sub-types or its traits.
+- An unknown unit type id is an error (with a hint), as is an empty `from`. `to` also in `from`, or an id listed twice, is a warning.
+- Allowed wherever a sub-type effect is (unit-modifier `actions`, upgrade options, groups, slots, list choice values, `listEffects`, slot options) and inside a `model` effect, for "one model becomes type B". Data that uses it should set `"minValidatorVersion": "2.14.0"`.
+- `examples/full`'s `iron-drill` (siege-doctrine) makes every Infantry model of a Field Army unit a Construct.
+
 A **`model` effect** (validator ≥2.10.0) is for "one model in the unit, chosen by the player, gains…". Effects with `profiles` change every model of a profile, so a unit whose models share one profile can't single one out. A `model` effect splits one model (or `count`) off its profile into a copy of that profile, and its own `effects` change only the copy:
 
 ```json
@@ -428,7 +445,7 @@ A **`model` effect** (validator ≥2.10.0) is for "one model in the unit, chosen
 - **Where the model comes from:** `profiles` (a profile filter) picks the profiles it may come from, and the first one in record order with a model gives it. Left out, every profile, which is what a one-profile unit needs. Only the unit record's profiles count, so two `model` effects make two separate models.
 - **What it shows:** a unit of five shows "4× Battle Construct" and "1× Battle Construct (Lead Construct)": the source profile's name and the name of what gives the effect, or your own `name`. The unit keeps its model count and cost.
 - **Gear:** the split-off model keeps its gear and its gear choices. Default gear and per-model upgrades still count it under its source profile, so the options offered and saved picks don't change.
-- **Inside:** stat, special-rule, trait and sub-type effects, without `profiles` (a shape error says why). Their `when` may use `profile`, meaning the split-off model. The `model` effect's own `when` decides whether the split happens and can't use `profile`.
+- **Inside:** stat, special-rule, trait, sub-type and (validator ≥2.14.0) unit-type effects, without `profiles` (a shape error says why). Their `when` may use `profile`, meaning the split-off model. The `model` effect's own `when` decides whether the split happens and can't use `profile`.
 - **Allowed** in slot options' `effects`, groups' `effects` and slots' `effects`. Not in upgrade options, sub-faction unit modifiers, list choice values or `listEffects`: a model that every unit of a kind always has belongs on the unit record, as a profile and a composition block.
 - Saved lists store nothing new: the split follows from the slot option, group or slot that gives it.
 - `examples/full`'s `lead-construct` (game slot options) gives one model of a Foundry unit +1 Armour, +2 Hull and the Sergeant sub-type, and is offered only to units made entirely of Foundry vehicles (see [Selectors](#selectors)).
@@ -632,7 +649,7 @@ A modifier of a faction (an order, a regiment, a sponsor):
 ```
 
 - It may hold the same record kinds as a faction (`units`, `weapons`, `upgrades`, `specialRules`, `groups`, …); they merge over the parent's. A record that shares a kind and id with the parent's **replaces** it only if listed in `overrides`; any other collision is an error.
-- `unitModifiers` pick units with a selector and add a copy of a faction upgrade (`addUpgrade`, stable id from the modifier), apply stat/special-rule/trait effects, tag the slot holding them (`slotTag`, validator ≥2.2.0), or make the units `unavailable`.
+- `unitModifiers` pick units with a selector and add a copy of a faction upgrade (`addUpgrade`, stable id from the modifier), apply stat/special-rule/trait effects, sub-type and unit-type effects (validator ≥2.10.0 / ≥2.14.0), tag the slot holding them (`slotTag`, validator ≥2.2.0), or make the units `unavailable`.
 
 ### Adding options to a shared list (`addOptions`)
 

@@ -217,7 +217,7 @@ A **sub-faction** (`SubFaction`) is a modifier of its parent:
 
 - `parent: { faction, versions? }` may name a faction from another source in the same game (`examples/extension/sub-factions/irregulars.json`).
 - **`overrides`** lists records that intentionally replace the parent's (same kind and id). Any other id collision with the parent is an error, so accidental overrides can't happen.
-- **Unit modifiers** pick units with a selector and apply actions (`addUpgrade`, stat, special-rule and trait effects (§5.2), slot-tag effects (§5.3, validator 2.2.0), or **`unavailable`**: matched units can't be taken, with a message). This is how a sub-faction bans units:
+- **Unit modifiers** pick units with a selector and apply actions (`addUpgrade`, stat, special-rule and trait effects (§5.2), slot-tag effects (§5.3, validator 2.2.0), sub-type effects (§5.5), unit-type effects (§5.7, validator 2.14.0), or **`unavailable`**: matched units can't be taken, with a message). This is how a sub-faction bans units:
 
     ```json
     "no-walkers": {
@@ -388,7 +388,7 @@ A trait effect (validator 1.2.0) changes a unit's `traits`: `add` gives traits, 
 
 A filter that picks every profile still writes the trait to each profile; leave `profiles` out for the whole unit. What a profile holds counts for its unit as profile traits always do (§5.1): `unit.is(trait:…)`, selector `traits` and container `count` / `has` / `sum` with `trait:` see it, and `profile.is(trait:…)` only on the picked profiles. The order of steps (below) is unchanged. `examples/full`'s `sergeants-fine` (veterans) gives Promoted to a squad's shield-bearing sergeant only.
 
-**Order.** The app resolves a played unit's traits and effects in steps: the unit's own `traits`, then sub-faction unit modifiers (together, the resolved faction unit), list choice value effects (§3.7, validator 1.13.0), groups' `listEffects` (§7, validator 2.7.0), option effects, the group's effects, the slot's `effects` (§7.1), and slot-option effects. A `model` effect (§5.6) splits its models off at its own step, and later steps see the derived profile. Each step's conditions see the traits from the steps before it, and a choice value's `units` selector sees the resolved faction unit. **Within the unit-modifier step**, a sub-faction's `unitModifiers` apply in the order the file lists them, and each modifier's `actions` in their own order, so an effect's `when` sees what the modifiers and actions before it gave and nothing after it. For example, `examples/full`'s veterans list `sergeants-fine`, whose `when` reads the sergeant's Shield, before `tower-shields`, which replaces Shield with Tower Shield, so the sergeant is Promoted. Across several sub-factions taken together the order isn't specified, so data shouldn't depend on it. A group's and its slots' `units` selectors see the unit's traits before the group's and slot options' effects (a group can't admit units by the trait it gives them, but can by one a list choice gives); a slot with a `source` sees only the unit's own `traits`. Everything else (`trait:` references in other expressions, list rules) sees the final traits. Slot-tag effects (§5.3) come from the steps before slot options, so every tag they add is in place before the slot's options are offered. Special rules follow the same steps (§5.4).
+**Order.** The app resolves a played unit's traits and effects (sub-types and unit types too) in steps: the unit's own `traits`, then sub-faction unit modifiers (together, the resolved faction unit), list choice value effects (§3.7, validator 1.13.0), groups' `listEffects` (§7, validator 2.7.0), option effects, the group's effects, the slot's `effects` (§7.1), and slot-option effects. A `model` effect (§5.6) splits its models off at its own step, and later steps see the derived profile. Each step's conditions see the traits from the steps before it, and a choice value's `units` selector sees the resolved faction unit. **Within the unit-modifier step**, a sub-faction's `unitModifiers` apply in the order the file lists them, and each modifier's `actions` in their own order, so an effect's `when` sees what the modifiers and actions before it gave and nothing after it. For example, `examples/full`'s veterans list `sergeants-fine`, whose `when` reads the sergeant's Shield, before `tower-shields`, which replaces Shield with Tower Shield, so the sergeant is Promoted. Across several sub-factions taken together the order isn't specified, so data shouldn't depend on it. A group's and its slots' `units` selectors see the unit's traits before the group's and slot options' effects (a group can't admit units by the trait it gives them, but can by one a list choice gives); a slot with a `source` sees only the unit's own `traits`. Everything else (`trait:` references in other expressions, list rules) sees the final traits. Slot-tag effects (§5.3) come from the steps before slot options, so every tag they add is in place before the slot's options are offered. Special rules follow the same steps (§5.4).
 
 ### 5.3 Slot-tag effects
 
@@ -464,7 +464,7 @@ A `model` effect (validator 2.10.0) is for "one model in the unit, chosen by the
 | `profiles` | a `ProfileFilter`: the profiles the models may come from. Left out, every profile |
 | `count` | models split off, a positive whole number (default 1) |
 | `name` | shown for the split-off models. Left out, the source profile's name followed by the name of what gives the effect in brackets: "Battle Construct (Lead Construct)" |
-| `effects` | stat, special-rule, trait and sub-type effects (§5.2–§5.5) without `profiles`, applied in order to the split-off models only. Their `when` may use `profile`, meaning those models |
+| `effects` | stat, special-rule, trait and sub-type effects (§5.2–§5.5), and from validator 2.14.0 unit-type effects (§5.7), without `profiles`, applied in order to the split-off models only. Their `when` may use `profile`, meaning those models |
 | `when` | whether the split happens at all, in the scopes of a stat effect's `when` without `profile` |
 
 At its step in the order (§5.2, Order):
@@ -491,6 +491,34 @@ At its step in the order (§5.2, Order):
 Traits and sub-types the nested effects give are known to `trait:` and `tag:` references, as other effects' are.
 
 "Only for a unit made entirely of vehicle models with trait F" is the selector idiom in §8, so `examples/full`'s `lead-construct` (game slot options) pairs one with a `model` effect. It is offered on `standard-core`'s heavy Prime slot, e.g. to a Clockwork Guild `construct-pack`.
+
+### 5.7 Unit-type effects
+
+```json
+{ "kind": "unitType", "replace": { "from": ["infantry"], "to": "construct" } }
+{ "kind": "unitType", "profiles": { "anyOf": ["infantry"] },
+  "replace": { "from": ["infantry"], "to": "construct" },
+  "when": { "if": "profile.is(trait:field-army)", "message": "Only Field Army models" } }
+```
+
+A unit-type effect (validator 2.14.0) is for "models of type A replace type A with type B". A unit has a `type` and each profile may have its own, which replaces the unit's for that profile (§5); the effect changes them. `replace.from` lists ids of the game's `unitTypes`, and `replace.to` is one: every model whose type is one of `from` gets `to`, and other models keep theirs.
+
+- **Without `profiles`:** the unit's own `type` becomes `to` if it is one of `from`, and so does each profile's own `type` that is one of `from`; profiles without their own `type` follow the unit's. It acts on the whole unit, so its `when` has no `profile` scope.
+- **With `profiles`:** each profile the filter picks (matched on its type and tags as they stand at this step) and, with a `when`, where the condition holds on that profile, whose type (its own or the unit's) is one of `from`, gets its own `type` set to `to`. Its `when` may use `profile`, checked per profile as for a trait effect (§5.2), so a condition on the model's traits goes there.
+- **The unit's type follows its profiles:** when the effect changed some profile and every profile then has type `to`, the unit's own `type` becomes `to` and the profiles' own `type` equal to it is dropped, so a unit whose models all changed is a unit of type `to`, not of both types. A unit whose models partly changed holds both, as a unit with mixed profile types does.
+- **A unit without profiles** is matched by its own type and tags, and the effect acts on its `type`.
+- **Inside a `model` effect** (§5.6), without `profiles`: the split-off model's type becomes `to` if it is one of `from`.
+
+**What sees it:** later effects' `profiles` filters and selector `profiles` at their point in the order (§5.2, Order), so put an effect that picks the models by their old type before it; `type:` references (`profile.is(type:…)`, `unit.is(type:…)` and container `count(type:…)`, which match a unit when its own type or any profile's is the id); `model` effects, whose split-off model copies its source's type; and the display, which shows the new type and its `description`. **The gear engine** (default gear, per-model upgrades, `excludeProfiles`, `limitBy`) reads the unit record and sub-faction unit modifiers, as for sub-types (§5.5): a unit-type effect in a unit modifier is part of the resolved faction unit and the gear engine sees it, while one at a later step never changes which models hold gear or which options are offered. **Not changed:** the unit's `role` (and so the slots it may fill), its profiles' `template` and stats, its sub-types and traits.
+
+**Where:** wherever a sub-type effect goes (§5.5): unit-modifier `actions` (§4), option `effects` (§6), group and slot `effects` (§7), list choice values' `effects` (§3.7), groups' `listEffects` (§7), slot options' `effects` (§3.8, the last step, so earlier steps don't see it) and inside a `model` effect (§5.6).
+
+**Checks:**
+
+- **Errors:** a `from` or `to` id that isn't one of the game's `unitTypes` (with a hint); an empty `from`; `profile` in `when` without `profiles`, outside a `model` effect. Shape: a missing `replace`, `from` or `to`, and `profiles` inside a `model` effect.
+- **Warnings:** `to` also in `from` (those models keep their type); an id listed twice in `from`; and the checks on every profile filter (§5).
+
+`examples/full`'s `iron-drill` (siege-doctrine) turns every Infantry model of a unit with the Field Army trait into a Construct. `docs/proposals/unit-type-effects.md` gives the reasoning.
 
 ## 6. Upgrades and options
 
