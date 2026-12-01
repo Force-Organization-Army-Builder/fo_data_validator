@@ -217,7 +217,7 @@ A **sub-faction** (`SubFaction`) is a modifier of its parent:
 
 - `parent: { faction, versions? }` may name a faction from another source in the same game (`examples/extension/sub-factions/irregulars.json`).
 - **`overrides`** lists records that intentionally replace the parent's (same kind and id). Any other id collision with the parent is an error, so accidental overrides can't happen.
-- **Unit modifiers** pick units with a selector and apply actions (`addUpgrade`, stat, special-rule and trait effects (§5.2), slot-tag effects (§5.3, validator 2.2.0), sub-type effects (§5.5), unit-type effects (§5.7, validator 2.14.0), or **`unavailable`**: matched units can't be taken, with a message). This is how a sub-faction bans units:
+- **Unit modifiers** pick units with a selector and apply actions (`addUpgrade`, stat, special-rule and trait effects (§5.2), slot-tag effects (§5.3, validator 2.2.0), sub-type effects (§5.5), unit-type effects (§5.7, validator 2.14.0), `lockGear` (§4.5, validator 2.16.0), or **`unavailable`**: matched units can't be taken, with a message). This is how a sub-faction bans units:
 
     ```json
     "no-walkers": {
@@ -231,6 +231,7 @@ A **sub-faction** (`SubFaction`) is a modifier of its parent:
 - Stat and special-rule effects may carry a `when` condition (`examples/full/sub-factions/veterans.json`).
 - **`addOptions`** (validator 2.12.0) adds options to the parent's shared lists without replacing them (§4.3).
 - **`slotRoleChanges`** (validator 2.15.0) turn slots of one role into slots of another in the contingent that took the sub-faction (§4.4).
+- **`lockGear`** unit-modifier actions (validator 2.16.0) let the matched units' picks take some gear off only through named upgrades (§4.5).
 
 ### 4.1 Sub-faction groups
 
@@ -315,6 +316,51 @@ Checks:
 - **Warnings:** `to` also in `from`; an id listed twice in `from` or `groupTypes`; two entries making the same change in a group type both reach; a `from` role that no slot of a reached group type has (in the game's groups, the parent's or its sub-factions') and that no slot option's `slot` effect or special rule's `slots` can add, so the change does nothing.
 
 `examples/full`'s `assault-doctrine` turns the Troop slots of an allied formation into Support slots. Units keep their role, so a list rule or group `max` that counts units of the old role still counts them, and a change that leaves a contingent no slot of that role can make such a rule impossible to meet there; the example leaves the core formation alone for that reason. `docs/proposals/slot-role-changes.md` gives the reasoning.
+
+### 4.5 Gear locks
+
+A unit modifier's **`lockGear`** action (validator 2.16.0) is for "models with trait F must exchange their rifles for a weapon from list L, and those rifles may not be exchanged for weapons from any other list". The sub-faction adds list L with `addUpgrade` and locks the gear, so the parent's own upgrades can't take it:
+
+```json
+{ "kind": "lockGear",
+  "gear": [{ "kind": "weapon", "id": "rifle" }],
+  "except": ["sidearms"],
+  "message": "Highland squads exchange their rifles only for sidearms" }
+```
+
+| Field | Meaning |
+|---|---|
+| `gear` | gear refs (§6): weapons or equipment of the faction, sub-faction merged in |
+| `except` | ids of upgrades whose picks may still take the gear. Left out, none may |
+| `message` | shown on a locked option and on a pick of one. Left out, the app writes one from the gear and `except` |
+
+**What it locks.** While the modifier is in force on a unit (the contingent took the sub-faction and the selector matches), a non-default option `O` of the unit's upgrade `U` is **locked** when its pick would take locked gear `G` off the unit and isn't exempt. A pick takes `G` when:
+
+1. `U`'s `default` option gives `G` (its `weaponRefs`, `equipmentRefs` or a swap's `to`), since picking another option displaces it, whatever `U`'s `perModel` type;
+2. `U` `replaces` a sibling upgrade whose `default` option gives `G`, since picking `O` takes the sibling out of play;
+3. `O` has no `swaps` of its own and `U`'s `swapFrom` is `G`; or
+4. one of `O`'s `swaps` names `G` in its `from`.
+
+A pick that gives `G` itself (refs or a swap's `to`) doesn't take it. The default option is never locked. Options reached through an UpgradeReference are judged with the referencing upgrade's `default`, `replaces` and `swapFrom`, and options a sub-faction adds to a list (§4.3) like any other. The lock covers every profile: an upgrade's `profileId` only says which profile a pick takes the gear from.
+
+**Static.** What is locked doesn't depend on what the unit holds or which other picks are made. A `swapFrom` pick is locked even on a profile that holds no `G` at the moment.
+
+**Exempt picks.** A pick is exempt when it is made in an upgrade named in `except`: a unit upgrade with that id, a sub-faction `addUpgrade` copy of the faction upgrade with that id, or an option reached through a reference whose `target` is that id. A **`mirrorOf`** upgrade (§6) copies its source's pick, so an option its mirror would lock is locked on the source; a mirror is exempt when it or its source is named.
+
+**Several locks** in force on a unit all apply, each with its own `except`.
+
+**In the app:** a locked option isn't offered (it may be shown disabled with the message), and a pick of one already made is a list issue on the unit, kept until the player changes it. Costs, notes, restrictions and `limitBy` are unchanged. "Must exchange" is not part of the lock; a list rule says it.
+
+**Where:** only sub-faction unit-modifier `actions`.
+
+The package exports **`lockedGearOptions(upgrades, factionUpgrades, locks, { copiedFrom })`**: for a unit's upgrades as played (`addUpgrade` copies included) and the resolved faction upgrades, each locked option of each upgrade and the locked gear its pick would take. `copiedFrom(upgrade)` names the faction upgrade an `addUpgrade` copy was made from (by default the upgrade's own id). Mirrors have no entry: their locks are on their source.
+
+Checks:
+
+- **Errors:** a `gear` ref that isn't a weapon or equipment of the faction (sub-faction merged in); an empty `gear`; an `except` id that is no faction upgrade of the parent or its sub-factions and no upgrade of any of their units (with a hint); a blank `message`. Shape: a missing `gear`, a gear ref without `kind` and `id`, `lockGear` anywhere but a unit modifier's `actions`.
+- **Warnings:** gear or an `except` id listed twice; an empty `except`; an `except` id that no unit the selector may match offers (as one of its upgrades, a reference's target, or an `addUpgrade` of a sub-faction of the parent); a lock that locks nothing on any unit the selector may match. "May match" reads the selector's `unitIds` and `roles` only, since traits, profiles and rules can come from effects, so these warnings are never wrong.
+
+`examples/full`'s `highland-marksmen` (highland-heritage) locks the squad's rifles to the `sidearms` list, so its sergeant can't take twin blades. `docs/proposals/gear-locks.md` gives the reasoning.
 
 ## 5. Units and profiles
 
@@ -567,7 +613,7 @@ A unit's upgrades hold options or references to faction upgrades, and may use `r
 - Upgrades may have `when`, `min`, `max`; options `when` and `max`.
 - **Options may have `effects`**, stat or special-rule effects applied to the unit while picked (armour plating: +1 armour).
 - **Upgrade `swapFrom`** (`{ kind, id, count? }`, `count` defaults to 1, must be positive): each pick of any option of the upgrade removes `count` of that gear from the profile that holds it (`profileId`, or the unit at large), up to what is held, in addition to giving the option's own `weaponRefs` / `equipmentRefs`. The new gear comes only from the option's refs. Unlike option-level `swaps: [{ from, to }]`, which name both sides and so belong to one option, `swapFrom` sits on the upgrade and covers every option, including those reached through an UpgradeReference to a shared faction upgrade, whose list replaces different gear in different units. An option with its own `swaps` uses those instead; the `default` option is never affected. Checks: `id` exists in the faction's weapons/equipment (sub-faction merging respected), `count` is positive; warnings if every option is the default or the unit holds the gear neither in `defaultGear` nor in a default option, unless the upgrade's `restrictions.required` names it (validator 1.7.0): the gear then comes from an earlier pick, and the swap applies only once it is held. Example: `perModel: { type: "one-in-x", everyX: 5 }`, `swapFrom: { kind: "weapon", id: "pistol" }`, options `none` plus `{ "id": "pistols-list", "target": "pistols-list" }`.
-- **Option `swaps`** (`[{ from, to }]`): each pick of the option takes one `from` off the profile that holds it and gives one `to`. `from` is a gear ref or (validator 1.7.0) a non-empty list of gear refs, each listed once: a pick then takes one of every listed gear and gives a single `to`, and the picks are capped by the scarcest `from` held, so a pick never takes some of them only ("pistol and sword for one pair of twin blades"). Checks: every `from` and the `to` exist; a `from` list is not empty and names no gear twice. The checker doesn't check that the unit holds a `from` by default (the option may follow another pick).
+- **Option `swaps`** (`[{ from, to }]`): each pick of the option takes one `from` off the profile that holds it and gives one `to`. `from` is a gear ref or (validator 1.7.0) a non-empty list of gear refs, each listed once: a pick then takes one of every listed gear and gives a single `to`, and the picks are capped by the scarcest `from` held, so a pick never takes some of them only ("pistol and sword for one pair of twin blades"). Checks: every `from` and the `to` exist; a `from` list is not empty and names no gear twice. The checker doesn't check that the unit holds a `from` by default (the option may follow another pick). A sub-faction's `lockGear` (§4.5) can lock picks that take some gear, through `swapFrom`, `swaps`, a displaced `default` or `replaces`.
 - **Upgrade `mirrorOf`** (validator 1.8.0): the id of a sibling unit upgrade (its **source**) whose pick this upgrade (the **mirror**) always copies: the same option id, never chosen by the player, with the amount set by the mirror's own `perModel` and `profileId`. It expresses "every model takes the same item" across profiles, since gear is filed per profile and an upgrade only gives to and swaps from its own profile. Cost is per pick, so each profile pays for its own models. Only on unit upgrades, not on faction upgrades. Checks (errors): the source exists in the same unit and isn't the mirror itself; the source has no `mirrorOf` (no chains, hence no cycles); the two have different `profileId`s; their option id sets, with UpgradeReferences expanded, are equal; their `default`s are equal; the mirror's `perModel.type` is `every` or `single`; neither `replaces` the other. Warnings: `multiSelect` differs from the source's; the mirror has `restrictions` (upgrade or reference) or `limitBy`, which could block the copy. Sub-faction `addUpgrade` copies and `grantedBy` don't interact with it: added copies come from faction upgrades, which can't mirror, and a source must be one of the unit's own upgrades.
 - **Gear notes** (validator 1.11.0): a short text shown to players next to one use of a piece of gear rather than on its record, for a weapon mounted in different places on different units ("Turret mounted" on one vehicle, "Hull mounted" on another) while it keeps one id. A `defaultGear` entry's `note` is shown next to that gear. An upgrade's `gearNote` is shown next to every gear its picks give: its options' `weaponRefs` / `equipmentRefs` and swap `to`s, including the `default` option's and those of options reached through an UpgradeReference. So a shared faction upgrade can stay note-free while each unit's referencing upgrade gives the mount for that unit; when both have one, the referencing upgrade's wins. A faction upgrade's own `gearNote` goes with its sub-faction `addUpgrade` copies. Notes are for display only: restrictions, `limitBy`, `swapFrom`, swap `from` and `count` / `has` in expressions still match and count gear by kind and id, and a swap's `to` takes the note of the upgrade it is in, not the note of the gear it removes. There is no note on a single ref; gear in two places at once takes a note naming both, or is split into separate default gear entries or upgrades. Checks (warnings): an empty note; a `gearNote` on an upgrade none of whose options (references expanded) give gear. See `walker`, `gun-team`, `carrier` (the same rifle in two places, and a `pintle-weapon` exchange) and `trooper-sidearm` (a shared list) in `examples/full`.
 

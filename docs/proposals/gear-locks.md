@@ -123,7 +123,7 @@ Only in sub-faction unit-modifier `actions`. It describes which picks a unit may
 | an `except` id that no unit the selector may match offers: none has an upgrade with that id or a reference to it, and no `addUpgrade` of the parent's sub-factions adds it | warning |
 | a lock that locks nothing: no unit the selector may match has an option the lock would lock | warning |
 
-"May match" is judged on the selector's `unitIds` and `roles` only (named selectors resolved), since traits, profiles and special rules can come from other effects; so a warning is never wrong, but a mistake in a trait selector isn't caught. Units of the parent and of every sub-faction of the parent are considered; `addUpgrade` copies of this sub-faction's unit modifiers that may match are counted as the unit's upgrades.
+"May match" is judged on the selector's `unitIds` and `roles` only (named selectors resolved), since traits, profiles and special rules can come from other effects; so a warning is never wrong, but a mistake in a trait selector isn't caught. Units of the parent and of every sub-faction of the parent are considered; `addUpgrade` copies from the unit modifiers of any sub-faction of the parent that may match are counted as the unit's upgrades, since sub-factions may be taken together.
 
 ## App impact
 

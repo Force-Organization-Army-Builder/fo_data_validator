@@ -57,9 +57,13 @@ import type {
     UpgradeReference,
     GearRef,
     GearSwap,
+    FactionUpgrade,
+    LockGearAction,
+    UnitModifier,
 } from '../types';
 import { slotSources } from './slot_sources';
 import { withAddedOptions } from './added_options';
+import { lockedGearOptions } from './gear_locks';
 import { buildVocabulary, definedTraits, subTypeTags } from './vocabulary';
 
 /*
@@ -1020,10 +1024,143 @@ class Validator {
                 else if (action.kind === 'unavailable') {
                     if (!action.message?.trim())
                         this.report(at, 'needs a message for players');
-                } else this.effect(at, action, scope, FIELD_SCOPES.effect);
+                } else if (action.kind === 'lockGear')
+                    this.lockGear(at, action, modifier, parent, scope);
+                else this.effect(at, action, scope, FIELD_SCOPES.effect);
             });
         }
         this.ids('unitModifiers', sub.unitModifiers);
+    }
+
+    /*
+     * A unit modifier's `lockGear` action (validator 2.16.0): known gear and
+     * upgrades, and a lock that some unit the modifier may select feels. Which
+     * units it may select is judged on the selector's `unitIds` and `roles`
+     * only, since traits, profiles and rules can come from other effects, so
+     * the warnings are never wrong.
+     */
+    private lockGear(
+        path: string,
+        lock: LockGearAction,
+        modifier: UnitModifier,
+        parent: Faction,
+        scope: Scope
+    ) {
+        if (!lock.gear.length)
+            this.report(
+                `${path}/gear`,
+                'locks no gear; list the weapons or equipment it locks'
+            );
+        lock.gear.forEach((ref, i) =>
+            this.gear(`${path}/gear/${i}`, ref, scope)
+        );
+        this.duplicates(
+            `${path}/gear`,
+            lock.gear.map((ref) => `${ref.kind}:${ref.id}`),
+            'gear'
+        );
+        if (lock.message !== undefined && !lock.message.trim())
+            this.report(
+                `${path}/message`,
+                'the message is empty; write one for players, or leave it out for the app to write one'
+            );
+
+        const subs = this.set.subFactions
+            .map((s) => s.data)
+            .filter((s) => s.parent.faction === parent.id);
+        const families = [parent, ...subs];
+        const units = families.flatMap((r) => Object.values(r.units ?? {}));
+        const factionUpgrades = withAddedOptions<FactionUpgrade>(
+            Object.assign({}, ...families.map((r) => r.upgrades ?? {})),
+            subs
+        );
+        const mayMatch = (unit: Unit, selector: UnitSelectorOrRef) => {
+            const match =
+                typeof selector === 'string'
+                    ? (
+                          scope.records.selectors?.[selector.slice(1)] ??
+                          scope.game.selectors?.[selector.slice(1)]
+                      )?.match
+                    : selector;
+            if (!match) return true;
+            return (
+                (!match.unitIds || match.unitIds.includes(unit.id)) &&
+                (!match.roles || match.roles.includes(unit.role))
+            );
+        };
+        const selected = units.filter((unit) =>
+            mayMatch(unit, modifier.selector)
+        );
+        // each selected unit's upgrades, with the addUpgrade copies any
+        // sub-faction of the parent may give it
+        const played = selected.map((unit) => {
+            const upgrades: Record<string, Upgrade> = {
+                ...(unit.upgrades ?? {}),
+            };
+            for (const sub of subs)
+                for (const m of Object.values(sub.unitModifiers ?? {})) {
+                    if (!mayMatch(unit, m.selector)) continue;
+                    for (const action of m.actions)
+                        if (action.kind === 'addUpgrade') {
+                            const added = factionUpgrades[action.upgradeId];
+                            if (added) upgrades[added.id] = added;
+                        }
+                }
+            return upgrades;
+        });
+
+        const except = lock.except;
+        if (except) {
+            const at = `${path}/except`;
+            if (!except.length)
+                this.report(
+                    at,
+                    'an empty except exempts nothing; leave it out',
+                    'warning'
+                );
+            this.duplicates(at, except, 'upgrade');
+            const known = new Set([
+                ...keys(factionUpgrades),
+                ...units.flatMap((unit) => keys(unit.upgrades)),
+            ]);
+            const offered = new Set(
+                played.flatMap((upgrades) =>
+                    Object.values(upgrades).flatMap((upgrade) => [
+                        upgrade.id,
+                        ...Object.values(upgrade.options).flatMap((o) =>
+                            'target' in o ? [o.target] : []
+                        ),
+                    ])
+                )
+            );
+            for (const id of new Set(except)) {
+                if (!known.has(id))
+                    this.report(
+                        at,
+                        `unknown upgrade '${id}'${didYouMean(id, [...known])}; name a faction upgrade, or an upgrade of a unit`
+                    );
+                else if (!offered.has(id))
+                    this.report(
+                        at,
+                        `no unit this modifier may select offers upgrades '${id}', so excepting it changes nothing`,
+                        'warning'
+                    );
+            }
+        }
+
+        if (!lock.gear.length) return;
+        const locks = [lock];
+        const locksSome = played.some(
+            (upgrades) =>
+                Object.keys(lockedGearOptions(upgrades, factionUpgrades, locks))
+                    .length > 0
+        );
+        if (!locksSome)
+            this.report(
+                path,
+                `locks nothing: no unit this modifier may select has an option that would take ${lock.gear.map((ref) => `${ref.kind} '${ref.id}'`).join(' or ')} off it${except?.length ? ' outside the except upgrades' : ''}`,
+                'warning'
+            );
     }
 
     /*

@@ -649,7 +649,7 @@ A modifier of a faction (an order, a regiment, a sponsor):
 ```
 
 - It may hold the same record kinds as a faction (`units`, `weapons`, `upgrades`, `specialRules`, `groups`, …); they merge over the parent's. A record that shares a kind and id with the parent's **replaces** it only if listed in `overrides`; any other collision is an error.
-- `unitModifiers` pick units with a selector and add a copy of a faction upgrade (`addUpgrade`, stable id from the modifier), apply stat/special-rule/trait effects, sub-type and unit-type effects (validator ≥2.10.0 / ≥2.14.0), tag the slot holding them (`slotTag`, validator ≥2.2.0), or make the units `unavailable`.
+- `unitModifiers` pick units with a selector and add a copy of a faction upgrade (`addUpgrade`, stable id from the modifier), apply stat/special-rule/trait effects, sub-type and unit-type effects (validator ≥2.10.0 / ≥2.14.0), tag the slot holding them (`slotTag`, validator ≥2.2.0), make the units `unavailable`, or lock some of their gear to some upgrades (`lockGear`, validator ≥2.16.0, below).
 - `slotRoleChanges` turn slots of one role into slots of another in the contingent's groups (validator ≥2.15.0, below).
 
 ### Adding options to a shared list (`addOptions`)
@@ -694,6 +694,32 @@ For a rule such as "an allied formation with this sub-faction replaces all of it
 - **Mind rules that count the old role.** Units keep their role, so a list rule or group `max` that needs units of the old role (`count(role:troop)`, a `count` rule with `min`) still counts them, and a change that removes every slot of that role from a contingent can make the rule impossible to meet there. Narrow `groupTypes`, or make sure the game's rules allow it.
 - The rest of such a rule is usually a list rule: "may not include any Troop units" is a `count` rule on `roles: ["troop"]` with `scope: "contingent"` and `max: 0`.
 - **Checks:** game roles and group types (errors, with a hint); an empty `from` or `groupTypes`, and two entries turning one role into different roles in a group type both reach (errors); `to` in `from`, ids listed twice, the same change twice, and a `from` role that no slot of a reached group type has and no slot option or special rule adds (warnings).
+
+### Locking gear to some upgrades (`lockGear`)
+
+For a rule such as "squads must exchange their rifles for a weapon from list L, and those rifles may not be exchanged for weapons from any other list", add list L with `addUpgrade` as usual, and lock the gear with a `lockGear` action (validator 2.16.0):
+
+```json
+// sub-factions/highland-heritage.json
+"highland-marksmen": {
+    "id": "highland-marksmen",
+    "name": "Highland Marksmen",
+    "selector": { "unitIds": ["squad"] },
+    "actions": [
+        { "kind": "lockGear",
+          "gear": [{ "kind": "weapon", "id": "rifle" }],
+          "except": ["sidearms"],
+          "message": "Highland squads exchange their rifles only for sidearms" }
+    ]
+}
+```
+
+- **What it locks:** on the matched units, every non-default option whose pick would take locked gear off the unit, unless the pick is in an `except` upgrade. A pick takes gear when its upgrade's `default` option gives the gear (picking another option displaces it), when its upgrade `replaces` a sibling whose `default` option gives it, through its upgrade's `swapFrom` (if it has no `swaps` of its own), or through its own `swaps`. A pick that gives the gear back itself doesn't take it. The default option is never locked.
+- **`except`** names the upgrades whose picks may still take the gear: a unit upgrade with that id, an `addUpgrade` copy of the faction upgrade with that id (so name the list your sub-faction adds), or options a unit pulls in by a reference to that faction upgrade (`sidearms` above). Leave it out to lock the gear completely.
+- **What the player sees:** a locked option isn't offered (the app may show it disabled with `message`), and a pick of one already made is a list issue. "Must exchange" isn't part of the lock: keep a list rule for gear still held.
+- **Static:** what is locked doesn't depend on what the unit holds or what else is picked, so a `swapFrom` pick is locked even on a profile that has no rifle yet.
+- **Everywhere:** the lock covers every profile of the unit (an upgrade's `profileId` only says which profile loses the gear), gear from `defaultGear` and from default options alike, the parent's shared lists (judged with each referencing upgrade's `default`, `replaces` and `swapFrom`), options other sub-factions add, and other sub-factions' `addUpgrade` copies. A `mirrorOf` upgrade follows its source: an option the mirror can't take is locked on the source, and a mirror is exempt when its source is.
+- **Checks:** unknown gear, an empty `gear`, an `except` id that is no upgrade (with a hint) and a blank `message` (errors); gear or ids listed twice, an empty `except`, an `except` upgrade no unit the selector may match offers, and a lock that locks nothing (warnings). "May match" looks at the selector's `unitIds` and `roles` only.
 
 ### Several picks per faction (sub-faction groups)
 
@@ -789,6 +815,7 @@ The complete reference is `docs/specs/expression_language_spec_2026-10-17.md`; t
 - A sub-faction record with the same kind and id as the parent's but no `overrides` entry.
 - Overriding a whole shared list only to add a few options; use `addOptions` (validator 2.12.0+).
 - Overriding group records to turn a sub-faction's slots into another role; use `slotRoleChanges` (validator 2.15.0+), which reaches only the contingent that took it.
+- Adding a `when` to every parent option that takes some gear, to serve one sub-faction's "only through this list" rule; use a `lockGear` unit-modifier action (validator 2.16.0+).
 - An expression using a scope the field can't see, a verb the scope doesn't have, or `a-b` for subtraction.
 - Writing a rule as an expression when a typed form exists. The checker warns ("use `restrictions.exclusions`", "use a `resourceCap` list rule", …); do as it says.
 - No `defaultGroup` on a main faction, or one that isn't a root group of the game.

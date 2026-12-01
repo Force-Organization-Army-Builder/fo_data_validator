@@ -67,7 +67,7 @@
             "$ref": "#/definitions/__schema226"
         },
         "slotRoleChanges": {
-            "$ref": "#/definitions/__schema230"
+            "$ref": "#/definitions/__schema236"
         }
     },
     "required": [
@@ -3579,6 +3579,29 @@
                         "description": "the matched units can't be taken (e.g. a sub-faction's banned vehicles)"
                     },
                     {
+                        "type": "object",
+                        "properties": {
+                            "kind": {
+                                "$ref": "#/definitions/__schema230"
+                            },
+                            "gear": {
+                                "$ref": "#/definitions/__schema231"
+                            },
+                            "except": {
+                                "$ref": "#/definitions/__schema232"
+                            },
+                            "message": {
+                                "$ref": "#/definitions/__schema234"
+                            }
+                        },
+                        "required": [
+                            "kind",
+                            "gear"
+                        ],
+                        "additionalProperties": false,
+                        "description": "(validator 2.16.0) the matched units' picks may take this gear off only through the `except` upgrades: every other non-default option that would take it isn't offered, and a pick of one is a list issue. An option takes the gear when its upgrade's `default` option gives it (picking another displaces it), when its upgrade `replaces` a sibling whose `default` gives it, through its upgrade's `swapFrom` (without `swaps` of its own), or through its own `swaps`; not when it gives the gear back itself. The default option is never locked. Static: it doesn't depend on what the unit holds at the moment"
+                    },
+                    {
                         "$ref": "#/definitions/__schema63"
                     },
                     {
@@ -3607,34 +3630,18 @@
             "type": "string"
         },
         "__schema230": {
-            "description": "slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ \"groupTypes\": [\"core\", \"allied\"], \"replace\": { \"from\": [\"troop\"], \"to\": \"support\" } }]`: the root group's Troop slots are Support slots. Several sub-factions' changes apply together; two that change one role of a group differently are a list issue",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema231"
-                }
-            ]
+            "type": "string",
+            "const": "lockGear"
         },
         "__schema231": {
             "type": "array",
             "items": {
-                "type": "object",
-                "properties": {
-                    "groupTypes": {
-                        "$ref": "#/definitions/__schema232"
-                    },
-                    "replace": {
-                        "$ref": "#/definitions/__schema234"
-                    }
-                },
-                "required": [
-                    "replace"
-                ],
-                "additionalProperties": false,
-                "description": "(validator 2.15.0) turns the slots of some roles into slots of another role, in the contingent that took the sub-faction: every slot of a reached group, its own and those slot options and special rules add. A changed slot is a slot of its new role: units of that role fill it, it grants as that role, and slot options' `slotRoles` match it. A unit's own role doesn't change, so `role:` counts, selectors and list rules are unaffected. All changes in force apply at once to the roles the records give, so they never chain"
-            }
+                "$ref": "#/definitions/__schema41"
+            },
+            "description": "the gear locked: weapons or equipment of the faction (sub-faction merged in)"
         },
         "__schema232": {
-            "description": "ids of game `groupTypes`: the change reaches the groups of these types in the contingent that took the sub-faction. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group",
+            "description": "ids of upgrades whose picks may still take the gear: a unit upgrade with that id, a sub-faction `addUpgrade` copy of the faction upgrade with that id, or options reached through a reference to it. Left out, the gear can't be exchanged at all",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema233"
@@ -3648,13 +3655,65 @@
             }
         },
         "__schema234": {
+            "description": "shown to players on a locked option and on a pick of one, e.g. `Highland squads exchange their rifles only for sidearms`. Left out, the app writes one from the gear and `except`",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema235"
+                }
+            ]
+        },
+        "__schema235": {
+            "type": "string"
+        },
+        "__schema236": {
+            "description": "slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ \"groupTypes\": [\"core\", \"allied\"], \"replace\": { \"from\": [\"troop\"], \"to\": \"support\" } }]`: the root group's Troop slots are Support slots. Several sub-factions' changes apply together; two that change one role of a group differently are a list issue",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema237"
+                }
+            ]
+        },
+        "__schema237": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "groupTypes": {
+                        "$ref": "#/definitions/__schema238"
+                    },
+                    "replace": {
+                        "$ref": "#/definitions/__schema240"
+                    }
+                },
+                "required": [
+                    "replace"
+                ],
+                "additionalProperties": false,
+                "description": "(validator 2.15.0) turns the slots of some roles into slots of another role, in the contingent that took the sub-faction: every slot of a reached group, its own and those slot options and special rules add. A changed slot is a slot of its new role: units of that role fill it, it grants as that role, and slot options' `slotRoles` match it. A unit's own role doesn't change, so `role:` counts, selectors and list rules are unaffected. All changes in force apply at once to the roles the records give, so they never chain"
+            }
+        },
+        "__schema238": {
+            "description": "ids of game `groupTypes`: the change reaches the groups of these types in the contingent that took the sub-faction. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema239"
+                }
+            ]
+        },
+        "__schema239": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/__schema3"
+            }
+        },
+        "__schema240": {
             "type": "object",
             "properties": {
                 "from": {
-                    "$ref": "#/definitions/__schema235"
+                    "$ref": "#/definitions/__schema241"
                 },
                 "to": {
-                    "$ref": "#/definitions/__schema236"
+                    "$ref": "#/definitions/__schema242"
                 }
             },
             "required": [
@@ -3664,14 +3723,14 @@
             "additionalProperties": false,
             "description": "each role of a reached slot that is one of `from` becomes `to`, e.g. `{ \"from\": [\"troop\"], \"to\": \"support\" }`. Slots keep their tags, `units`, `unitWhen` and effects"
         },
-        "__schema235": {
+        "__schema241": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "ids of game `roles`: a slot role that is one of these is replaced"
         },
-        "__schema236": {
+        "__schema242": {
             "description": "the id of the game `roles` entry the slot takes instead",
             "allOf": [
                 {

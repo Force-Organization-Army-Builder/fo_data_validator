@@ -8,7 +8,14 @@ import { GroupTypeSchema } from '../src/game_data/schema';
 import { slotSources } from '../src/game_data/slot_sources';
 import { withAddedOptions } from '../src/game_data/added_options';
 import { changedSlotRoles } from '../src/game_data/slot_role_changes';
-import type { ModelEffect } from '../src/types';
+import { lockedGearOptions } from '../src/game_data/gear_locks';
+import type {
+    FactionUpgrade,
+    LockGearAction,
+    ModelEffect,
+    Option,
+    Upgrade,
+} from '../src/types';
 import {
     DataIssue,
     GameDataSet,
@@ -1309,6 +1316,8 @@ describe('upgrade swapFrom', () => {
         });
         assert.deepEqual(issues, [
             'warning factions/field-army.json units/squad/upgrades/trooper-sidearm/swapFrom: every option is the default, so nothing is ever swapped',
+            // the squad no longer offers sidearms, which highland-marksmen excepts
+            "warning sub-factions/highland-heritage.json unitModifiers/highland-marksmen/actions/0/except: no unit this modifier may select offers upgrades 'sidearms', so excepting it changes nothing",
         ]);
     });
 
@@ -3149,6 +3158,314 @@ describe('slot role changes (slotRoleChanges)', () => {
             sub(set, 'highland-heritage').slotRoleChanges = [
                 change(['troop'], 'heavy', ['core']),
             ];
+        });
+        assert.deepEqual(issues, []);
+    });
+});
+
+describe('gear locks', () => {
+    const rifle = { kind: 'weapon', id: 'rifle' } as const;
+    const knife = { kind: 'weapon', id: 'knife' } as const;
+    const option = (id: string, extra: Partial<Option> = {}): Option => ({
+        id,
+        name: id,
+        cost: { points: 0 },
+        ...extra,
+    });
+    const upgrade = (
+        id: string,
+        options: Upgrade['options'],
+        extra: Partial<Upgrade> = {}
+    ): Upgrade => ({
+        id,
+        name: id,
+        perModel: { type: 'single' },
+        options,
+        ...extra,
+    });
+    const shared: Record<string, FactionUpgrade> = {
+        blades: {
+            id: 'blades',
+            name: 'Blades',
+            perModel: { type: 'single' },
+            options: {
+                axe: option('axe', { weaponRefs: ['axe'] }),
+                spear: option('spear', { weaponRefs: ['spear'] }),
+            },
+        },
+        'list-l': {
+            id: 'list-l',
+            name: 'List L',
+            perModel: { type: 'some' },
+            options: {
+                musket: option('musket', {
+                    swaps: [
+                        { from: rifle, to: { kind: 'weapon', id: 'musket' } },
+                    ],
+                }),
+            },
+        },
+    };
+    const byId = (...upgrades: Array<Upgrade>) =>
+        Object.fromEntries(upgrades.map((u) => [u.id, u]));
+
+    it('locks options that displace a default giving the gear, own or referenced', () => {
+        const upgrades = byId(
+            upgrade(
+                'sergeant-weapon',
+                {
+                    rifle: option('rifle', { weaponRefs: ['rifle'] }),
+                    cannon: option('cannon', { weaponRefs: ['cannon'] }),
+                    // gives the rifle back, so takes none
+                    'rifle-and-knife': option('rifle-and-knife', {
+                        weaponRefs: ['rifle', 'knife'],
+                    }),
+                    blades: { id: 'blades', target: 'blades' },
+                },
+                { default: 'rifle', profileId: 'sergeant' }
+            ),
+            upgrade('free', { axe: option('axe', { weaponRefs: ['axe'] }) })
+        );
+        assert.deepEqual(
+            lockedGearOptions(upgrades, shared, [{ gear: [rifle] }]),
+            {
+                'sergeant-weapon': {
+                    cannon: [rifle],
+                    axe: [rifle],
+                    spear: [rifle],
+                },
+            }
+        );
+        // a reference to an excepted list is exempt; the upgrade's own options aren't
+        assert.deepEqual(
+            lockedGearOptions(upgrades, shared, [
+                { gear: [rifle], except: ['blades'] },
+            ]),
+            { 'sergeant-weapon': { cannon: [rifle] } }
+        );
+        // the whole upgrade, by its id
+        assert.deepEqual(
+            lockedGearOptions(upgrades, shared, [
+                { gear: [rifle], except: ['sergeant-weapon'] },
+            ]),
+            {}
+        );
+        assert.deepEqual(lockedGearOptions(upgrades, shared, []), {});
+    });
+
+    it('locks picks that replace a sibling whose default gives the gear', () => {
+        const upgrades = byId(
+            upgrade(
+                'melee',
+                {
+                    knife: option('knife', { weaponRefs: ['knife'] }),
+                    axe: option('axe', { weaponRefs: ['axe'] }),
+                },
+                { default: 'knife' }
+            ),
+            upgrade(
+                'blades',
+                {
+                    none: option('none'),
+                    pair: option('pair', { weaponRefs: ['twin-blades'] }),
+                },
+                { default: 'none', replaces: ['melee'] }
+            )
+        );
+        assert.deepEqual(lockedGearOptions(upgrades, {}, [{ gear: [knife] }]), {
+            melee: { axe: [knife] },
+            blades: { pair: [knife] },
+        });
+    });
+
+    it('locks swapFrom picks and option swaps, never the default', () => {
+        const upgrades = byId(
+            upgrade(
+                'sidearm',
+                {
+                    none: option('none'),
+                    axe: option('axe', { weaponRefs: ['axe'] }),
+                    // its own swaps replace the upgrade's swapFrom
+                    trade: option('trade', {
+                        swaps: [
+                            { from: knife, to: { kind: 'weapon', id: 'axe' } },
+                        ],
+                    }),
+                },
+                { default: 'none', swapFrom: { ...rifle, count: 1 } }
+            ),
+            upgrade(
+                'pairs',
+                {
+                    // the default's swap isn't a removal the lock stops
+                    keep: option('keep', {
+                        swaps: [{ from: rifle, to: rifle }],
+                    }),
+                    pair: option('pair', {
+                        swaps: [
+                            {
+                                from: [rifle, knife],
+                                to: { kind: 'weapon', id: 'twin-blades' },
+                            },
+                        ],
+                    }),
+                },
+                { default: 'keep' }
+            )
+        );
+        assert.deepEqual(
+            lockedGearOptions(upgrades, {}, [{ gear: [rifle, knife] }]),
+            {
+                sidearm: { axe: [rifle], trade: [knife] },
+                pairs: { pair: [rifle, knife] },
+            }
+        );
+        // several locks: each with its own except
+        assert.deepEqual(
+            lockedGearOptions(upgrades, {}, [
+                { gear: [rifle], except: ['sidearm'] },
+                { gear: [knife], except: ['pairs'] },
+            ]),
+            { sidearm: { trade: [knife] }, pairs: { pair: [rifle] } }
+        );
+    });
+
+    it('exempts addUpgrade copies of an excepted list, by copiedFrom', () => {
+        const copy: Upgrade = {
+            ...shared['list-l'],
+            id: 'marksmen:list-l:sergeant',
+            profileId: 'sergeant',
+            grantedBy: 'marksmen',
+        };
+        const upgrades = byId(copy);
+        const locks = [{ gear: [rifle], except: ['list-l'] }];
+        assert.deepEqual(lockedGearOptions(upgrades, {}, locks), {
+            'marksmen:list-l:sergeant': { musket: [rifle] },
+        });
+        assert.deepEqual(
+            lockedGearOptions(upgrades, {}, locks, {
+                copiedFrom: (u) => (u.grantedBy ? u.id.split(':')[1] : u.id),
+            }),
+            {}
+        );
+    });
+
+    it("reports a mirror's locks on its source, and exempts it with its source", () => {
+        const upgrades = byId(
+            upgrade(
+                'tools',
+                {
+                    none: option('none'),
+                    axe: option('axe', { weaponRefs: ['axe'] }),
+                },
+                { default: 'none', profileId: 'sapper' }
+            ),
+            upgrade(
+                'foreman-tools',
+                {
+                    none: option('none'),
+                    axe: option('axe', { weaponRefs: ['axe'] }),
+                },
+                {
+                    default: 'none',
+                    profileId: 'foreman',
+                    mirrorOf: 'tools',
+                    swapFrom: rifle,
+                }
+            )
+        );
+        assert.deepEqual(lockedGearOptions(upgrades, {}, [{ gear: [rifle] }]), {
+            tools: { axe: [rifle] },
+        });
+        assert.deepEqual(
+            lockedGearOptions(upgrades, {}, [
+                { gear: [rifle], except: ['tools'] },
+            ]),
+            {}
+        );
+    });
+
+    it("locks the example squad's twin blades, not its sidearms", async () => {
+        const [set] = await sets(path.join(examples, 'full'));
+        const army = set.factions.find((f) => f.data.id === 'field-army')!.data;
+        const lock = sub(set, 'highland-heritage').unitModifiers![
+            'highland-marksmen'
+        ].actions[0] as LockGearAction;
+        const squad = army.units['squad'].upgrades!;
+        assert.deepEqual(lockedGearOptions(squad, army.upgrades, [lock]), {
+            'sergeant-blades': { 'twin-blades': [rifle] },
+        });
+        assert.deepEqual(
+            lockedGearOptions(squad, army.upgrades, [{ gear: lock.gear }]),
+            {
+                'sergeant-blades': { 'twin-blades': [rifle] },
+                'trooper-sidearm': { knife: [rifle], axe: [rifle] },
+            }
+        );
+    });
+
+    const lockGear = (set: GameDataSet, action: Partial<LockGearAction>) => {
+        sub(set, 'highland-heritage').unitModifiers![
+            'highland-marksmen'
+        ].actions = [{ kind: 'lockGear', gear: [rifle], ...action }];
+    };
+    const at =
+        'sub-factions/highland-heritage.json unitModifiers/highland-marksmen/actions/0';
+
+    it('checks gear, except ids and the message', async () => {
+        const issues = await issuesAfter((set) =>
+            lockGear(set, {
+                gear: [rifle, { kind: 'weapon', id: 'rifel' }, rifle],
+                except: ['sidearm', 'sidearms', 'sidearms'],
+                message: ' ',
+            })
+        );
+        assert.deepEqual(issues, [
+            `error ${at}/gear/1: unknown weapon 'rifel'`,
+            `warning ${at}/gear: gear 'weapon:rifle' is listed more than once`,
+            `error ${at}/message: the message is empty; write one for players, or leave it out for the app to write one`,
+            `warning ${at}/except: upgrade 'sidearms' is listed more than once`,
+            `error ${at}/except: unknown upgrade 'sidearm' (did you mean 'sidearms'?); name a faction upgrade, or an upgrade of a unit`,
+        ]);
+    });
+
+    it('needs gear, and warns about an empty except', async () => {
+        const issues = await issuesAfter((set) =>
+            lockGear(set, { gear: [], except: [] })
+        );
+        assert.deepEqual(issues, [
+            `error ${at}/gear: locks no gear; list the weapons or equipment it locks`,
+            `warning ${at}/except: an empty except exempts nothing; leave it out`,
+        ]);
+    });
+
+    it('warns about an except no selected unit offers, and a lock that locks nothing', async () => {
+        const issues = await issuesAfter((set) => {
+            lockGear(set, { except: ['banner'] });
+            sub(set, 'highland-heritage').unitModifiers![
+                'highland-marksmen'
+            ].selector = { unitIds: ['carrier', 'captain'] };
+        });
+        assert.deepEqual(issues, [
+            `warning ${at}/except: no unit this modifier may select offers upgrades 'banner', so excepting it changes nothing`,
+        ]);
+        const nothing = await issuesAfter((set) => {
+            lockGear(set, { gear: [{ kind: 'weapon', id: 'spear' }] });
+        });
+        assert.deepEqual(nothing, [
+            `warning ${at}: locks nothing: no unit this modifier may select has an option that would take weapon 'spear' off it`,
+        ]);
+    });
+
+    it("counts other sub-factions' addUpgrade copies as offered", async () => {
+        const issues = await issuesAfter((set) => {
+            lockGear(set, {
+                gear: [{ kind: 'weapon', id: 'twin-blades' }],
+                except: ['fine'],
+            });
+            sub(set, 'highland-heritage').unitModifiers![
+                'highland-marksmen'
+            ].selector = { unitIds: ['captain'] };
         });
         assert.deepEqual(issues, []);
     });
