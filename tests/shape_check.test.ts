@@ -585,6 +585,19 @@ describe('model effects and sub-type effects', () => {
         ]);
     });
 
+    it('rejects weapons on a special-rule effect inside a model effect, saying why', async () => {
+        const issues = await issuesAfter((game) => {
+            game.slotOptions['lead-construct'].effects[0].effects.push({
+                kind: 'specialRule',
+                weapons: { templates: ['melee'] },
+                rule: { id: 'fearless' },
+            });
+        });
+        assert.deepEqual(issues, [
+            "slotOptions/lead-construct/effects/0/effects/2/weapons: a special-rule effect inside a model effect has no `weapons`: the split-off model keeps its gear under its source profile, so it has no weapons of its own to change. Put the effect outside the model effect to change the whole unit's weapons",
+        ]);
+    });
+
     it('rejects a model or slotTag effect inside a model effect', async () => {
         const issues = await issuesAfter((game) => {
             game.slotOptions['lead-construct'].effects[0].effects.push(
