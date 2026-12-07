@@ -516,6 +516,23 @@
             "slotRoles": ["troop"],
             "cost": { "points": 5 },
             "effects": [{ "kind": "subType", "add": ["elite"] }]
+        },
+        "sharpened-blades": {
+            "id": "sharpened-blades",
+            "name": "Sharpened Blades",
+            "description": "A special-rule effect with `weapons` (validator 2.17.0): it changes the unit's weapons, not its models. Every melee profile of the weapons the unit holds gains Armoured (1): a squad's knives and axes, and the melee profile of a spear but not its thrown one. Rifles, the unit's own rules and the grenades' equipment profile don't change.",
+            "text": "Every model in the unit in this slot gains Armoured (1) on its melee weapons.",
+            "slotTag": "prime",
+            "slotRoles": ["troop"],
+            "units": { "traits": ["Field Army"] },
+            "cost": { "points": 5 },
+            "effects": [
+                {
+                    "kind": "specialRule",
+                    "weapons": { "templates": ["melee"] },
+                    "rule": { "id": "armoured", "value": "1" }
+                }
+            ]
         }
     },
     "subChoices": {

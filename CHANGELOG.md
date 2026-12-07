@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.17.0
+
+- **Rules on a unit's weapons.** A special-rule effect may take a `weapons` filter, `{ "templates"?: [...] }`, for rules such as "every model in the unit gains Armoured (1) on its melee weapons": `{ "kind": "specialRule", "weapons": { "templates": ["melee"] }, "rule": { "id": "armoured", "value": "1" } }`. Before, every effect changed only the unit's profiles, so such a rule could only be written in an option's text.
+    - **What it changes:** with `weapons`, `remove`, `replace` and `rule` act, with their usual meaning, on every profile of every weapon the unit holds as played (default gear and picks, after swaps), on every model, whose template is in `templates`: the profile's own `template`, else the weapon's. A weapon with a ranged and a melee profile changes only on the melee one. Left out, `templates` matches every weapon profile. The unit's profiles and own rules, the weapon records and equipment weapon profiles don't change.
+    - **`when`** is checked once for the unit, without `profile`. Rules on weapons are read by the display only: not by selector `specialRules`, `grants` or `slots`.
+    - **Where:** wherever a special-rule effect goes, except inside a `model` effect.
+    - **Checks (errors):** `weapons` with `profiles`; an empty `templates`; a template that isn't a weapon template of the game (with a hint for a unit template); `profile` in the effect's `when`. Shape: `weapons` on a special-rule effect inside a `model` effect, with a message saying why.
+    - **Checks (warnings):** a template listed twice; giving weapons a rule with `grants` or `slots`; no weapon in reach with a matching profile: for a unit-modifier action, the weapons the units its selector may match (by `unitIds` and `roles`) could hold; elsewhere, every loaded weapon.
+- **`matchesWeaponFilter(filter, weapon, profile)`** is exported: whether a `weapons` filter picks a weapon profile. The `WeaponFilter` type and `WeaponFilterSchema` are exported too, and `SpecialRuleEffect` gains `weapons?`.
+- `examples/full`: the game's `sharpened-blades` slot option gives Armoured (1) to a troop unit's melee weapons. The source now declares `"minValidatorVersion": "2.17.0"`. The authoring guide (effects, `model` effects, scopes, common mistakes), the data schema spec (§5.4, §5.6), the README and `docs/proposals/weapon-rule-effects.md` say so.
+- **For the app:**
+    - Wherever special-rule effects are applied to a unit's profiles (`applyProfileEffects` and the resolve and play paths), skip those with `weapons`, so their rule never lands on the models.
+    - Collect the special-rule effects with `weapons` in step order (unit-modifier actions on the resolved unit, then the play steps), evaluating each `when` once for the unit.
+    - Build the unit's weapons as played: for each weapon it holds, each profile's `specialRules` passed through `applySpecialRuleEffect` for every collected effect where `matchesWeaponFilter(effect.weapons, weapon, profile)`. Leave the weapon records as they are; the result belongs to the unit.
+    - Weapon tables (unit and profile viewers) and exports read the unit's weapons from that, not from `faction.weapons`.
+    - Summaries of slot options, upgrade options and groups say e.g. "melee weapons gain Armoured (1)", or "weapons gain …" without `templates`.
+    - Data Editor: the special-rule effect editor gets a target toggle, the unit's profiles or its weapons; for weapons, a multi-pick of the game's weapon templates in place of the profile filter. Not offered inside a `model` effect.
+- `schemaVersion` stays 1 and `expressionVersion` stays 1; the change is additive. Data using `weapons` should set `"minValidatorVersion": "2.17.0"` in its manifest, and needs an app that supports it.
+
 ## 2.16.0
 
 - **Gear locks.** A sub-faction unit modifier's new `lockGear` action lets the matched units' picks take some gear off only through named upgrades, for rules such as "squads must exchange their rifles for a weapon from list L, and those rifles may not be exchanged for weapons from any other list": `{ "kind": "lockGear", "gear": [{ "kind": "weapon", "id": "rifle" }], "except": ["list-l"], "message": "…" }`. Before, a sub-faction could add list L (`addUpgrade`) and flag leftover gear with a list rule, but couldn't stop the parent's own upgrades from taking the gear; that needed a `when` on every such option in the parent, and references to shared lists can't carry one.

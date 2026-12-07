@@ -10,31 +10,31 @@
             "$ref": "#/definitions/__schema2"
         },
         "weapons": {
-            "$ref": "#/definitions/__schema118"
-        },
-        "equipment": {
             "$ref": "#/definitions/__schema122"
         },
+        "equipment": {
+            "$ref": "#/definitions/__schema126"
+        },
         "upgrades": {
-            "$ref": "#/definitions/__schema123"
+            "$ref": "#/definitions/__schema127"
         },
         "specialRules": {
-            "$ref": "#/definitions/__schema125"
+            "$ref": "#/definitions/__schema129"
         },
         "groups": {
-            "$ref": "#/definitions/__schema161"
+            "$ref": "#/definitions/__schema165"
         },
         "selectors": {
-            "$ref": "#/definitions/__schema180"
+            "$ref": "#/definitions/__schema184"
         },
         "slotOptions": {
-            "$ref": "#/definitions/__schema181"
+            "$ref": "#/definitions/__schema185"
         },
         "subChoices": {
-            "$ref": "#/definitions/__schema195"
+            "$ref": "#/definitions/__schema199"
         },
         "listRules": {
-            "$ref": "#/definitions/__schema198"
+            "$ref": "#/definitions/__schema202"
         },
         "name": {
             "$ref": "#/definitions/__schema4"
@@ -46,28 +46,28 @@
             "$ref": "#/definitions/__schema3"
         },
         "version": {
-            "$ref": "#/definitions/__schema218"
-        },
-        "parent": {
-            "$ref": "#/definitions/__schema219"
-        },
-        "group": {
-            "$ref": "#/definitions/__schema220"
-        },
-        "when": {
-            "$ref": "#/definitions/__schema221"
-        },
-        "overrides": {
             "$ref": "#/definitions/__schema222"
         },
-        "addOptions": {
+        "parent": {
+            "$ref": "#/definitions/__schema223"
+        },
+        "group": {
             "$ref": "#/definitions/__schema224"
         },
-        "unitModifiers": {
+        "when": {
+            "$ref": "#/definitions/__schema225"
+        },
+        "overrides": {
             "$ref": "#/definitions/__schema226"
         },
+        "addOptions": {
+            "$ref": "#/definitions/__schema228"
+        },
+        "unitModifiers": {
+            "$ref": "#/definitions/__schema230"
+        },
         "slotRoleChanges": {
-            "$ref": "#/definitions/__schema236"
+            "$ref": "#/definitions/__schema240"
         }
     },
     "required": [
@@ -323,16 +323,16 @@
                                     "$ref": "#/definitions/__schema3"
                                 },
                                 "perModel": {
-                                    "$ref": "#/definitions/__schema110"
+                                    "$ref": "#/definitions/__schema114"
                                 },
                                 "excludeProfiles": {
-                                    "$ref": "#/definitions/__schema112"
+                                    "$ref": "#/definitions/__schema116"
                                 },
                                 "profileId": {
-                                    "$ref": "#/definitions/__schema113"
+                                    "$ref": "#/definitions/__schema117"
                                 },
                                 "note": {
-                                    "$ref": "#/definitions/__schema114"
+                                    "$ref": "#/definitions/__schema118"
                                 }
                             },
                             "required": [
@@ -347,7 +347,7 @@
                         "description": "the unit's traits (e.g. a faction trait), matched by `trait:` references and selector `traits` as case-insensitive text; effects may add or remove some",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema116"
+                                "$ref": "#/definitions/__schema120"
                             }
                         ]
                     },
@@ -363,7 +363,7 @@
                         "description": "how many of this unit a scope may hold, e.g. unique characters",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema117"
+                                "$ref": "#/definitions/__schema121"
                             }
                         ]
                     }
@@ -1098,16 +1098,16 @@
                         "$ref": "#/definitions/__schema70"
                     },
                     {
-                        "$ref": "#/definitions/__schema79"
+                        "$ref": "#/definitions/__schema83"
                     },
                     {
-                        "$ref": "#/definitions/__schema89"
+                        "$ref": "#/definitions/__schema93"
                     },
                     {
-                        "$ref": "#/definitions/__schema97"
+                        "$ref": "#/definitions/__schema101"
                     },
                     {
-                        "$ref": "#/definitions/__schema104"
+                        "$ref": "#/definitions/__schema108"
                     }
                 ]
             }
@@ -1224,24 +1224,27 @@
                 "profiles": {
                     "$ref": "#/definitions/__schema72"
                 },
-                "rule": {
+                "weapons": {
                     "$ref": "#/definitions/__schema73"
                 },
+                "rule": {
+                    "$ref": "#/definitions/__schema77"
+                },
                 "remove": {
-                    "$ref": "#/definitions/__schema74"
+                    "$ref": "#/definitions/__schema78"
                 },
                 "replace": {
-                    "$ref": "#/definitions/__schema76"
+                    "$ref": "#/definitions/__schema80"
                 },
                 "when": {
-                    "$ref": "#/definitions/__schema78"
+                    "$ref": "#/definitions/__schema82"
                 }
             },
             "required": [
                 "kind"
             ],
             "additionalProperties": false,
-            "description": "changes the special rules of the profiles `profiles` picks (all of them when left out) and the unit's own: `remove`, then `replace`, then `rule` (added). Needs at least one of the three"
+            "description": "changes the special rules of the profiles `profiles` picks (all of them when left out) and the unit's own, or with `weapons` those of the unit's weapons: `remove`, then `replace`, then `rule` (added). Needs at least one of the three"
         },
         "__schema71": {
             "type": "string",
@@ -1255,6 +1258,38 @@
             ]
         },
         "__schema73": {
+            "description": "(validator 2.17.0) with it, the effect changes the special rules of the weapons the unit holds instead of its profiles': `remove`, `replace` and `rule` act on every matching profile of every weapon of the unit's gear as played (default gear and picks, after swaps), on every model. Weapon records and the unit's own rules don't change; equipment weapon profiles aren't weapons and don't change. Not with `profiles`, and not inside a model effect. Its `when` is checked for the whole unit, without `profile`",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema74"
+                }
+            ]
+        },
+        "__schema74": {
+            "type": "object",
+            "properties": {
+                "templates": {
+                    "$ref": "#/definitions/__schema75"
+                }
+            },
+            "additionalProperties": false,
+            "description": "(validator 2.17.0) Picks the weapon profiles of the gear a unit holds, e.g. `{ \"templates\": [\"melee\"] }` for its melee weapons"
+        },
+        "__schema75": {
+            "description": "weapon stat template ids of the game: a weapon profile matches when its template (its own `template`, else its weapon's) is one of them. Left out, every weapon profile matches",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema76"
+                }
+            ]
+        },
+        "__schema76": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/__schema3"
+            }
+        },
+        "__schema77": {
             "description": "the rule each picked profile gains",
             "allOf": [
                 {
@@ -1262,29 +1297,29 @@
                 }
             ]
         },
-        "__schema74": {
+        "__schema78": {
             "description": "(validator 2.5.0) rule ids each picked profile loses, whatever their value",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema75"
+                    "$ref": "#/definitions/__schema79"
                 }
             ]
         },
-        "__schema75": {
+        "__schema79": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema76": {
+        "__schema80": {
             "description": "(validator 2.5.0) each picked profile loses any of `from` (whatever their value) and, only if it held one, gains `to`, e.g. `{ \"from\": [\"skirmisher\"], \"to\": { \"id\": \"armoured\", \"value\": \"1\" } }`",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema77"
+                    "$ref": "#/definitions/__schema81"
                 }
             ]
         },
-        "__schema77": {
+        "__schema81": {
             "type": "object",
             "properties": {
                 "from": {
@@ -1303,33 +1338,33 @@
             ],
             "additionalProperties": false
         },
-        "__schema78": {
+        "__schema82": {
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema50"
                 }
             ]
         },
-        "__schema79": {
+        "__schema83": {
             "type": "object",
             "properties": {
                 "kind": {
-                    "$ref": "#/definitions/__schema80"
-                },
-                "profiles": {
-                    "$ref": "#/definitions/__schema81"
-                },
-                "add": {
-                    "$ref": "#/definitions/__schema82"
-                },
-                "remove": {
                     "$ref": "#/definitions/__schema84"
                 },
-                "replace": {
+                "profiles": {
+                    "$ref": "#/definitions/__schema85"
+                },
+                "add": {
                     "$ref": "#/definitions/__schema86"
                 },
-                "when": {
+                "remove": {
                     "$ref": "#/definitions/__schema88"
+                },
+                "replace": {
+                    "$ref": "#/definitions/__schema90"
+                },
+                "when": {
+                    "$ref": "#/definitions/__schema92"
                 }
             },
             "required": [
@@ -1338,11 +1373,11 @@
             "additionalProperties": false,
             "description": "changes the unit's traits, or with `profiles` (validator 2.9.0) only some profiles' traits; a unit holds a trait when it or any of its profiles does. Traits match as case-insensitive text"
         },
-        "__schema80": {
+        "__schema84": {
             "type": "string",
             "const": "trait"
         },
-        "__schema81": {
+        "__schema85": {
             "description": "(validator 2.9.0) the profiles whose models the effect changes: `add` gives the traits to each picked profile, and `remove` / `replace` take them from it (a trait of the whole unit stays on the profiles not picked). Its `when` may then use `profile`, checked per profile. Left out, the effect changes the whole unit",
             "allOf": [
                 {
@@ -1350,36 +1385,8 @@
                 }
             ]
         },
-        "__schema82": {
-            "description": "traits the unit gains (with `profiles`, each picked profile)",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema83"
-                }
-            ]
-        },
-        "__schema83": {
-            "type": "array",
-            "items": {
-                "type": "string"
-            }
-        },
-        "__schema84": {
-            "description": "traits the unit loses, if it has them (with `profiles`, each picked profile)",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema85"
-                }
-            ]
-        },
-        "__schema85": {
-            "type": "array",
-            "items": {
-                "type": "string"
-            }
-        },
         "__schema86": {
-            "description": "the unit (with `profiles`, each picked profile) loses any of `from` and, only if it had one, gains `to`",
+            "description": "traits the unit gains (with `profiles`, each picked profile)",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema87"
@@ -1387,6 +1394,34 @@
             ]
         },
         "__schema87": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "__schema88": {
+            "description": "traits the unit loses, if it has them (with `profiles`, each picked profile)",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema89"
+                }
+            ]
+        },
+        "__schema89": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            }
+        },
+        "__schema90": {
+            "description": "the unit (with `profiles`, each picked profile) loses any of `from` and, only if it had one, gains `to`",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema91"
+                }
+            ]
+        },
+        "__schema91": {
             "type": "object",
             "properties": {
                 "from": {
@@ -1405,30 +1440,30 @@
             ],
             "additionalProperties": false
         },
-        "__schema88": {
+        "__schema92": {
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema50"
                 }
             ]
         },
-        "__schema89": {
+        "__schema93": {
             "type": "object",
             "properties": {
                 "kind": {
-                    "$ref": "#/definitions/__schema90"
-                },
-                "profiles": {
-                    "$ref": "#/definitions/__schema91"
-                },
-                "add": {
-                    "$ref": "#/definitions/__schema92"
-                },
-                "remove": {
                     "$ref": "#/definitions/__schema94"
                 },
-                "when": {
+                "profiles": {
+                    "$ref": "#/definitions/__schema95"
+                },
+                "add": {
                     "$ref": "#/definitions/__schema96"
+                },
+                "remove": {
+                    "$ref": "#/definitions/__schema98"
+                },
+                "when": {
+                    "$ref": "#/definitions/__schema100"
                 }
             },
             "required": [
@@ -1437,11 +1472,11 @@
             "additionalProperties": false,
             "description": "(validator 2.10.0) gives or takes away sub-types: `remove`, then `add`. Later effects' profile filters, selectors and `tag:` references see the result; the gear engine (default gear, per-model upgrades, `excludeProfiles`) doesn't, and keeps reading the tags the unit record and sub-faction unit modifiers give. Needs the game's `subTypes`. In a slot option's `effects` (validator 2.11.0), the last step, it reaches that option's later effects, list rules, other expressions' `tag:` references and the unit's display, not earlier steps"
         },
-        "__schema90": {
+        "__schema94": {
             "type": "string",
             "const": "subType"
         },
-        "__schema91": {
+        "__schema95": {
             "description": "the profiles whose models gain or lose the sub-types (their `tags`); its `when` may then use `profile`, checked per profile. Left out, the unit's own `tags` change",
             "allOf": [
                 {
@@ -1449,55 +1484,55 @@
                 }
             ]
         },
-        "__schema92": {
+        "__schema96": {
             "description": "ids of game `subTypes` the unit (with `profiles`, each picked profile) gains, e.g. `[\"sergeant\"]`",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema93"
+                    "$ref": "#/definitions/__schema97"
                 }
             ]
         },
-        "__schema93": {
+        "__schema97": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema94": {
+        "__schema98": {
             "description": "ids of game `subTypes` the unit (with `profiles`, each picked profile) loses, if it has them",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema95"
+                    "$ref": "#/definitions/__schema99"
                 }
             ]
         },
-        "__schema95": {
+        "__schema99": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema96": {
+        "__schema100": {
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema50"
                 }
             ]
         },
-        "__schema97": {
+        "__schema101": {
             "type": "object",
             "properties": {
                 "kind": {
-                    "$ref": "#/definitions/__schema98"
+                    "$ref": "#/definitions/__schema102"
                 },
                 "profiles": {
-                    "$ref": "#/definitions/__schema99"
+                    "$ref": "#/definitions/__schema103"
                 },
                 "replace": {
-                    "$ref": "#/definitions/__schema100"
+                    "$ref": "#/definitions/__schema104"
                 },
                 "when": {
-                    "$ref": "#/definitions/__schema103"
+                    "$ref": "#/definitions/__schema107"
                 }
             },
             "required": [
@@ -1507,11 +1542,11 @@
             "additionalProperties": false,
             "description": "(validator 2.14.0) changes the unit type of some models: without `profiles` the unit's own `type` and each profile's own `type`, with it the picked profiles' `type`. When every profile ends up with type `to`, the unit's own `type` becomes `to` too. Later effects' profile filters, selectors and `type:` references see the result; the gear engine (default gear, per-model upgrades, `excludeProfiles`) sees it only from sub-faction unit modifiers, as for sub-types. The unit's role, templates and stats don't change"
         },
-        "__schema98": {
+        "__schema102": {
             "type": "string",
             "const": "unitType"
         },
-        "__schema99": {
+        "__schema103": {
             "description": "the profiles whose models may change type, matched on their type and tags as they stand; its `when` may then use `profile`, checked per profile. Left out, the whole unit: its own `type` and each profile's own `type`",
             "allOf": [
                 {
@@ -1519,14 +1554,14 @@
                 }
             ]
         },
-        "__schema100": {
+        "__schema104": {
             "type": "object",
             "properties": {
                 "from": {
-                    "$ref": "#/definitions/__schema101"
+                    "$ref": "#/definitions/__schema105"
                 },
                 "to": {
-                    "$ref": "#/definitions/__schema102"
+                    "$ref": "#/definitions/__schema106"
                 }
             },
             "required": [
@@ -1536,14 +1571,14 @@
             "additionalProperties": false,
             "description": "each model (with `profiles`, of a picked profile) whose type is one of `from` gets type `to`; other models keep theirs, e.g. `{ \"from\": [\"infantry\"], \"to\": \"construct\" }`"
         },
-        "__schema101": {
+        "__schema105": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "ids of game `unitTypes`: a model of one of these types changes type"
         },
-        "__schema102": {
+        "__schema106": {
             "description": "the id of the game `unitTypes` entry those models take instead",
             "allOf": [
                 {
@@ -1551,27 +1586,27 @@
                 }
             ]
         },
-        "__schema103": {
+        "__schema107": {
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema50"
                 }
             ]
         },
-        "__schema104": {
+        "__schema108": {
             "type": "object",
             "properties": {
                 "kind": {
-                    "$ref": "#/definitions/__schema105"
+                    "$ref": "#/definitions/__schema109"
                 },
                 "add": {
-                    "$ref": "#/definitions/__schema106"
+                    "$ref": "#/definitions/__schema110"
                 },
                 "categories": {
-                    "$ref": "#/definitions/__schema107"
+                    "$ref": "#/definitions/__schema111"
                 },
                 "when": {
-                    "$ref": "#/definitions/__schema109"
+                    "$ref": "#/definitions/__schema113"
                 }
             },
             "required": [
@@ -1581,67 +1616,40 @@
             "additionalProperties": false,
             "description": "(validator 2.2.0) the slot that holds the unit counts as having these slot tags, so it offers their slot options and `slot.is(tag:…)` reads true. It tags the slot, not the unit, so there is no profile filter; in place before slot options are offered. Not allowed in a slot option's `effects`"
         },
-        "__schema105": {
+        "__schema109": {
             "type": "string",
             "const": "slotTag"
         },
-        "__schema106": {
+        "__schema110": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "game-declared slot tags the slot holding the unit counts as having, e.g. `[\"prime\"]`"
         },
-        "__schema107": {
+        "__schema111": {
             "description": "for the tags it adds, only slot options of these `category`s are offered, e.g. `[\"honour\"]`; left out, every option of the tag. Combined with the slot's own `tagOptions` and other slotTag effects on the same tag, only options every restriction allows are offered",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema108"
+                    "$ref": "#/definitions/__schema112"
                 }
             ]
         },
-        "__schema108": {
+        "__schema112": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema109": {
+        "__schema113": {
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema50"
                 }
             ]
         },
-        "__schema110": {
-            "description": "carried by every model, so the amount follows the unit's model count",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema111"
-                }
-            ]
-        },
-        "__schema111": {
-            "type": "boolean"
-        },
-        "__schema112": {
-            "description": "with `perModel`: profiles that don't carry it",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema34"
-                }
-            ]
-        },
-        "__schema113": {
-            "description": "the profile that carries it; left out, the unit at large does. With `perModel`: one for each model of that profile",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema3"
-                }
-            ]
-        },
         "__schema114": {
-            "description": "a short note shown next to this gear wherever the unit's gear is listed (validator 1.11.0), e.g. a mount: `Turret mounted`. Display only: gear is still matched, counted and swapped by kind and id",
+            "description": "carried by every model, so the amount follows the unit's model count",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema115"
@@ -1649,15 +1657,42 @@
             ]
         },
         "__schema115": {
-            "type": "string"
+            "type": "boolean"
         },
         "__schema116": {
+            "description": "with `perModel`: profiles that don't carry it",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema34"
+                }
+            ]
+        },
+        "__schema117": {
+            "description": "the profile that carries it; left out, the unit at large does. With `perModel`: one for each model of that profile",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema3"
+                }
+            ]
+        },
+        "__schema118": {
+            "description": "a short note shown next to this gear wherever the unit's gear is listed (validator 1.11.0), e.g. a mount: `Turret mounted`. Display only: gear is still matched, counted and swapped by kind and id",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema119"
+                }
+            ]
+        },
+        "__schema119": {
+            "type": "string"
+        },
+        "__schema120": {
             "type": "array",
             "items": {
                 "type": "string"
             }
         },
-        "__schema117": {
+        "__schema121": {
             "type": "object",
             "properties": {
                 "max": {
@@ -1681,7 +1716,7 @@
             ],
             "additionalProperties": false
         },
-        "__schema118": {
+        "__schema122": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -1699,10 +1734,10 @@
                         "$ref": "#/definitions/__schema3"
                     },
                     "template": {
-                        "$ref": "#/definitions/__schema119"
+                        "$ref": "#/definitions/__schema123"
                     },
                     "profiles": {
-                        "$ref": "#/definitions/__schema120"
+                        "$ref": "#/definitions/__schema124"
                     }
                 },
                 "required": [
@@ -1714,7 +1749,7 @@
                 "additionalProperties": false
             }
         },
-        "__schema119": {
+        "__schema123": {
             "description": "a weapon stat template id from the game, e.g. `ranged` / `melee`: the template of every profile without its own `template`",
             "allOf": [
                 {
@@ -1722,7 +1757,7 @@
                 }
             ]
         },
-        "__schema120": {
+        "__schema124": {
             "type": "array",
             "items": {
                 "type": "object",
@@ -1744,7 +1779,7 @@
                             "$ref": "#/definitions/__schema3"
                         },
                         "additionalProperties": {
-                            "$ref": "#/definitions/__schema121"
+                            "$ref": "#/definitions/__schema125"
                         },
                         "description": "stat id → value, checked against the profile's template"
                     },
@@ -1768,10 +1803,10 @@
                 "additionalProperties": false
             }
         },
-        "__schema121": {
+        "__schema125": {
             "type": "string"
         },
-        "__schema122": {
+        "__schema126": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -1795,10 +1830,10 @@
                         "type": "object",
                         "properties": {
                             "template": {
-                                "$ref": "#/definitions/__schema119"
+                                "$ref": "#/definitions/__schema123"
                             },
                             "profiles": {
-                                "$ref": "#/definitions/__schema120"
+                                "$ref": "#/definitions/__schema124"
                             }
                         },
                         "required": [
@@ -1817,7 +1852,7 @@
                 "additionalProperties": false
             }
         },
-        "__schema123": {
+        "__schema127": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -1871,7 +1906,7 @@
                         "$ref": "#/definitions/__schema53"
                     },
                     "options": {
-                        "$ref": "#/definitions/__schema124"
+                        "$ref": "#/definitions/__schema128"
                     }
                 },
                 "required": [
@@ -1884,7 +1919,7 @@
                 "description": "A faction-level upgrade units point at instead of repeating it"
             }
         },
-        "__schema124": {
+        "__schema128": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -1893,7 +1928,7 @@
                 "$ref": "#/definitions/__schema57"
             }
         },
-        "__schema125": {
+        "__schema129": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -1917,7 +1952,7 @@
                         "description": "the rule takes a value, e.g. Ambush (X)",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema126"
+                                "$ref": "#/definitions/__schema130"
                             }
                         ]
                     },
@@ -1925,7 +1960,7 @@
                         "description": "the value a configurable rule has when a selection gives none",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema127"
+                                "$ref": "#/definitions/__schema131"
                             }
                         ]
                     },
@@ -1941,7 +1976,7 @@
                         "description": "slots each unit with the rule adds to its group, e.g. one filled from another faction",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema128"
+                                "$ref": "#/definitions/__schema132"
                             }
                         ]
                     }
@@ -1954,28 +1989,28 @@
                 "additionalProperties": false
             }
         },
-        "__schema126": {
+        "__schema130": {
             "type": "boolean"
         },
-        "__schema127": {
+        "__schema131": {
             "type": "string"
         },
-        "__schema128": {
+        "__schema132": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
                     "roleChoices": {
-                        "$ref": "#/definitions/__schema129"
+                        "$ref": "#/definitions/__schema133"
                     },
                     "units": {
-                        "$ref": "#/definitions/__schema130"
+                        "$ref": "#/definitions/__schema134"
                     },
                     "source": {
-                        "$ref": "#/definitions/__schema142"
+                        "$ref": "#/definitions/__schema146"
                     },
                     "effects": {
-                        "$ref": "#/definitions/__schema150"
+                        "$ref": "#/definitions/__schema154"
                     }
                 },
                 "required": [
@@ -1985,25 +2020,25 @@
                 "description": "A slot a mechanic adds to a group"
             }
         },
-        "__schema129": {
+        "__schema133": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "the slot's role; with several the player picks one"
         },
-        "__schema130": {
+        "__schema134": {
             "description": "only matching units may fill the slot; with a `source`, `unitIds` are its units (any entry's, for a list of sources)",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema131": {
+        "__schema135": {
             "anyOf": [
                 {
-                    "$ref": "#/definitions/__schema132"
+                    "$ref": "#/definitions/__schema136"
                 },
                 {
                     "type": "string",
@@ -2012,58 +2047,58 @@
                 }
             ]
         },
-        "__schema132": {
+        "__schema136": {
             "type": "object",
             "properties": {
                 "unitIds": {
-                    "$ref": "#/definitions/__schema133"
-                },
-                "roles": {
-                    "$ref": "#/definitions/__schema134"
-                },
-                "traits": {
-                    "$ref": "#/definitions/__schema135"
-                },
-                "profiles": {
                     "$ref": "#/definitions/__schema137"
                 },
-                "specialRules": {
+                "roles": {
                     "$ref": "#/definitions/__schema138"
                 },
+                "traits": {
+                    "$ref": "#/definitions/__schema139"
+                },
+                "profiles": {
+                    "$ref": "#/definitions/__schema141"
+                },
+                "specialRules": {
+                    "$ref": "#/definitions/__schema142"
+                },
                 "exclude": {
-                    "$ref": "#/definitions/__schema140"
+                    "$ref": "#/definitions/__schema144"
                 }
             },
             "additionalProperties": false,
             "description": "Picks units by id, role, trait and profile type/tags; left out, a field matches every unit"
         },
-        "__schema133": {
+        "__schema137": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema134": {
+        "__schema138": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema135": {
+        "__schema139": {
             "description": "a unit matches when it has any of these traits, matched as case-insensitive text",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema136"
+                    "$ref": "#/definitions/__schema140"
                 }
             ]
         },
-        "__schema136": {
+        "__schema140": {
             "type": "array",
             "items": {
                 "type": "string"
             }
         },
-        "__schema137": {
+        "__schema141": {
             "description": "a unit matches when one of its profiles does (or the unit itself, if it has no profiles)",
             "allOf": [
                 {
@@ -2071,54 +2106,8 @@
                 }
             ]
         },
-        "__schema138": {
-            "description": "(validator 2.5.0) special rule ids: a unit matches when it or one of its profiles holds any of them, with any value",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema139"
-                }
-            ]
-        },
-        "__schema139": {
-            "type": "array",
-            "items": {
-                "$ref": "#/definitions/__schema3"
-            }
-        },
-        "__schema140": {
-            "description": "a unit that matches any of these does not match the selector",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema141"
-                }
-            ]
-        },
-        "__schema141": {
-            "type": "array",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "unitIds": {
-                        "$ref": "#/definitions/__schema133"
-                    },
-                    "roles": {
-                        "$ref": "#/definitions/__schema134"
-                    },
-                    "traits": {
-                        "$ref": "#/definitions/__schema135"
-                    },
-                    "profiles": {
-                        "$ref": "#/definitions/__schema137"
-                    },
-                    "specialRules": {
-                        "$ref": "#/definitions/__schema138"
-                    }
-                },
-                "additionalProperties": false,
-                "description": "Units to leave out, matched like a selector (its fields all apply); e.g. `{ \"profiles\": { \"anyOf\": [\"Unique\"] } }` leaves out every unit with a Unique profile"
-            }
-        },
         "__schema142": {
+            "description": "(validator 2.5.0) special rule ids: a unit matches when it or one of its profiles holds any of them, with any value",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema143"
@@ -2126,27 +2115,73 @@
             ]
         },
         "__schema143": {
+            "type": "array",
+            "items": {
+                "$ref": "#/definitions/__schema3"
+            }
+        },
+        "__schema144": {
+            "description": "a unit that matches any of these does not match the selector",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema145"
+                }
+            ]
+        },
+        "__schema145": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "unitIds": {
+                        "$ref": "#/definitions/__schema137"
+                    },
+                    "roles": {
+                        "$ref": "#/definitions/__schema138"
+                    },
+                    "traits": {
+                        "$ref": "#/definitions/__schema139"
+                    },
+                    "profiles": {
+                        "$ref": "#/definitions/__schema141"
+                    },
+                    "specialRules": {
+                        "$ref": "#/definitions/__schema142"
+                    }
+                },
+                "additionalProperties": false,
+                "description": "Units to leave out, matched like a selector (its fields all apply); e.g. `{ \"profiles\": { \"anyOf\": [\"Unique\"] } }` leaves out every unit with a Unique profile"
+            }
+        },
+        "__schema146": {
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema147"
+                }
+            ]
+        },
+        "__schema147": {
             "anyOf": [
                 {
-                    "$ref": "#/definitions/__schema144"
+                    "$ref": "#/definitions/__schema148"
                 },
                 {
-                    "$ref": "#/definitions/__schema149"
+                    "$ref": "#/definitions/__schema153"
                 }
             ],
             "description": "One faction the slot's units come from, or (validator 2.8.0) a list of them: the slot offers every entry's units, and each unit filling it may come from any entry, e.g. `[{ \"faction\": \"field-army\" }, { \"faction\": \"clockwork-guild\" }]` for \"from A or B, in any combination\". List each faction once. The slot's `units` applies to every entry; its `unitIds` may name any entry's units"
         },
-        "__schema144": {
+        "__schema148": {
             "type": "object",
             "properties": {
                 "faction": {
-                    "$ref": "#/definitions/__schema145"
+                    "$ref": "#/definitions/__schema149"
                 },
                 "subFactions": {
-                    "$ref": "#/definitions/__schema146"
+                    "$ref": "#/definitions/__schema150"
                 },
                 "units": {
-                    "$ref": "#/definitions/__schema148"
+                    "$ref": "#/definitions/__schema152"
                 }
             },
             "required": [
@@ -2155,7 +2190,7 @@
             "additionalProperties": false,
             "description": "Where a slot's units come from instead of the contingent. Units keep their own records (gear, rules, upgrades) but not their home sub-faction's unit modifiers. The slot's `units` selector picks among them, seeing only each unit's own traits; the group's `units` doesn't apply"
         },
-        "__schema145": {
+        "__schema149": {
             "description": "a faction of the same game, possibly from another source; may be the contingent's own",
             "allOf": [
                 {
@@ -2163,15 +2198,15 @@
                 }
             ]
         },
-        "__schema146": {
+        "__schema150": {
             "description": "units of these sub-factions of `faction` may fill the slot too (`any` = every one loaded), whether or not the contingent took them; left out, only the faction's own units",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema147"
+                    "$ref": "#/definitions/__schema151"
                 }
             ]
         },
-        "__schema147": {
+        "__schema151": {
             "anyOf": [
                 {
                     "type": "string",
@@ -2185,28 +2220,28 @@
                 }
             ]
         },
-        "__schema148": {
+        "__schema152": {
             "description": "(validator 2.8.0) only matching units of this faction (and its listed sub-factions) may fill the slot, as well as matching the slot's own `units`; its `unitIds` are this entry's units. E.g. `{ \"unitIds\": [\"battle-construct\"] }` for \"or only these units of B\"",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema149": {
+        "__schema153": {
             "minItems": 1,
             "type": "array",
             "items": {
-                "$ref": "#/definitions/__schema144"
+                "$ref": "#/definitions/__schema148"
             }
         },
-        "__schema150": {
+        "__schema154": {
             "type": "array",
             "items": {
-                "$ref": "#/definitions/__schema151"
+                "$ref": "#/definitions/__schema155"
             }
         },
-        "__schema151": {
+        "__schema155": {
             "oneOf": [
                 {
                     "$ref": "#/definitions/__schema63"
@@ -2215,43 +2250,43 @@
                     "$ref": "#/definitions/__schema70"
                 },
                 {
-                    "$ref": "#/definitions/__schema79"
+                    "$ref": "#/definitions/__schema83"
                 },
                 {
-                    "$ref": "#/definitions/__schema89"
+                    "$ref": "#/definitions/__schema93"
                 },
                 {
-                    "$ref": "#/definitions/__schema97"
+                    "$ref": "#/definitions/__schema101"
                 },
                 {
-                    "$ref": "#/definitions/__schema104"
+                    "$ref": "#/definitions/__schema108"
                 },
                 {
-                    "$ref": "#/definitions/__schema152"
+                    "$ref": "#/definitions/__schema156"
                 }
             ],
             "description": "applied to the unit filling the slot, after the group's effects, e.g. replacing a borrowed unit's faction trait"
         },
-        "__schema152": {
+        "__schema156": {
             "type": "object",
             "properties": {
                 "kind": {
-                    "$ref": "#/definitions/__schema153"
+                    "$ref": "#/definitions/__schema157"
                 },
                 "profiles": {
-                    "$ref": "#/definitions/__schema154"
-                },
-                "count": {
-                    "$ref": "#/definitions/__schema155"
-                },
-                "name": {
-                    "$ref": "#/definitions/__schema156"
-                },
-                "effects": {
                     "$ref": "#/definitions/__schema158"
                 },
-                "when": {
+                "count": {
+                    "$ref": "#/definitions/__schema159"
+                },
+                "name": {
                     "$ref": "#/definitions/__schema160"
+                },
+                "effects": {
+                    "$ref": "#/definitions/__schema162"
+                },
+                "when": {
+                    "$ref": "#/definitions/__schema164"
                 }
             },
             "required": [
@@ -2261,11 +2296,11 @@
             "additionalProperties": false,
             "description": "(validator 2.10.0) one model of the unit (or `count`), chosen by the player, gets its own benefits: it is split off its profile into a copy of that profile as it stands, and `effects` change only the copy. The unit's model count and cost don't change. The gear engine still counts the model under its source profile, so it keeps its gear and gear choices. Allowed in slot options' `effects`, groups' `effects` and slots' `effects`, e.g. a prime option where one model gains +1 Armour and the Sergeant sub-type"
         },
-        "__schema153": {
+        "__schema157": {
             "type": "string",
             "const": "model"
         },
-        "__schema154": {
+        "__schema158": {
             "description": "the profiles the models may come from: the first in record order that has a model gives them. Left out, every profile",
             "allOf": [
                 {
@@ -2273,7 +2308,7 @@
                 }
             ]
         },
-        "__schema155": {
+        "__schema159": {
             "description": "models split off (default 1), e.g. 2 for \"two models in the unit gain…\"; fewer when the profile has fewer",
             "allOf": [
                 {
@@ -2281,25 +2316,25 @@
                 }
             ]
         },
-        "__schema156": {
+        "__schema160": {
             "description": "shown for the split-off models, e.g. `Lead Construct`; left out, the source profile's name followed by the name of what gives the effect in brackets: `Battle Construct (Lead Construct)`",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema157"
+                    "$ref": "#/definitions/__schema161"
                 }
             ]
         },
-        "__schema157": {
+        "__schema161": {
             "type": "string"
         },
-        "__schema158": {
+        "__schema162": {
             "type": "array",
             "items": {
-                "$ref": "#/definitions/__schema159"
+                "$ref": "#/definitions/__schema163"
             },
             "description": "applied in order to the split-off models only"
         },
-        "__schema159": {
+        "__schema163": {
             "oneOf": [
                 {
                     "type": "object",
@@ -2328,16 +2363,16 @@
                             "$ref": "#/definitions/__schema71"
                         },
                         "rule": {
-                            "$ref": "#/definitions/__schema73"
+                            "$ref": "#/definitions/__schema77"
                         },
                         "remove": {
-                            "$ref": "#/definitions/__schema74"
+                            "$ref": "#/definitions/__schema78"
                         },
                         "replace": {
-                            "$ref": "#/definitions/__schema76"
+                            "$ref": "#/definitions/__schema80"
                         },
                         "when": {
-                            "$ref": "#/definitions/__schema78"
+                            "$ref": "#/definitions/__schema82"
                         }
                     },
                     "required": [
@@ -2350,19 +2385,19 @@
                     "type": "object",
                     "properties": {
                         "kind": {
-                            "$ref": "#/definitions/__schema80"
-                        },
-                        "add": {
-                            "$ref": "#/definitions/__schema82"
-                        },
-                        "remove": {
                             "$ref": "#/definitions/__schema84"
                         },
-                        "replace": {
+                        "add": {
                             "$ref": "#/definitions/__schema86"
                         },
-                        "when": {
+                        "remove": {
                             "$ref": "#/definitions/__schema88"
+                        },
+                        "replace": {
+                            "$ref": "#/definitions/__schema90"
+                        },
+                        "when": {
+                            "$ref": "#/definitions/__schema92"
                         }
                     },
                     "required": [
@@ -2375,16 +2410,16 @@
                     "type": "object",
                     "properties": {
                         "kind": {
-                            "$ref": "#/definitions/__schema90"
-                        },
-                        "add": {
-                            "$ref": "#/definitions/__schema92"
-                        },
-                        "remove": {
                             "$ref": "#/definitions/__schema94"
                         },
-                        "when": {
+                        "add": {
                             "$ref": "#/definitions/__schema96"
+                        },
+                        "remove": {
+                            "$ref": "#/definitions/__schema98"
+                        },
+                        "when": {
+                            "$ref": "#/definitions/__schema100"
                         }
                     },
                     "required": [
@@ -2397,13 +2432,13 @@
                     "type": "object",
                     "properties": {
                         "kind": {
-                            "$ref": "#/definitions/__schema98"
+                            "$ref": "#/definitions/__schema102"
                         },
                         "replace": {
-                            "$ref": "#/definitions/__schema100"
+                            "$ref": "#/definitions/__schema104"
                         },
                         "when": {
-                            "$ref": "#/definitions/__schema103"
+                            "$ref": "#/definitions/__schema107"
                         }
                     },
                     "required": [
@@ -2415,7 +2450,7 @@
                 }
             ]
         },
-        "__schema160": {
+        "__schema164": {
             "description": "whether the split happens at all; it sees the unit, not a profile",
             "allOf": [
                 {
@@ -2423,7 +2458,7 @@
                 }
             ]
         },
-        "__schema161": {
+        "__schema165": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -2464,7 +2499,7 @@
                                     "description": "game-declared slot tags, e.g. `prime`",
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema162"
+                                            "$ref": "#/definitions/__schema166"
                                         }
                                     ]
                                 },
@@ -2472,7 +2507,7 @@
                                     "description": "must be filled for the list to be valid (compulsory slots)",
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema163"
+                                            "$ref": "#/definitions/__schema167"
                                         }
                                     ]
                                 },
@@ -2480,7 +2515,7 @@
                                     "description": "the slot may be added more than once, each copy holding one unit (a team's vehicles, optional slots); `max` left out = no limit",
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema164"
+                                            "$ref": "#/definitions/__schema168"
                                         }
                                     ]
                                 },
@@ -2488,7 +2523,7 @@
                                     "description": "only matching units may fill this slot; with a `source`, `unitIds` are its units (any entry's, for a list of sources)",
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema131"
+                                            "$ref": "#/definitions/__schema135"
                                         }
                                     ]
                                 },
@@ -2496,21 +2531,21 @@
                                     "description": "(validator 2.2.0) tag id → which of that tag's slot options this slot offers, e.g. `{ \"prime\": { \"categories\": [\"honour\"] } }`; each key must be one of the slot's `tags`. A tag left out offers every option",
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema165"
+                                            "$ref": "#/definitions/__schema169"
                                         }
                                     ]
                                 },
                                 "source": {
                                     "allOf": [
                                         {
-                                            "$ref": "#/definitions/__schema143"
+                                            "$ref": "#/definitions/__schema147"
                                         }
                                     ]
                                 },
                                 "effects": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/definitions/__schema151"
+                                        "$ref": "#/definitions/__schema155"
                                     }
                                 },
                                 "when": {
@@ -2539,7 +2574,7 @@
                         "description": "only matching units may fill any slot, including slots a mechanic adds, except slots with a `source`",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema131"
+                                "$ref": "#/definitions/__schema135"
                             }
                         ]
                     },
@@ -2547,7 +2582,7 @@
                         "description": "all must be met",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema167"
+                                "$ref": "#/definitions/__schema171"
                             }
                         ]
                     },
@@ -2555,7 +2590,7 @@
                         "description": "shown when a requirement isn't met",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema171"
+                                "$ref": "#/definitions/__schema175"
                             }
                         ]
                     },
@@ -2594,7 +2629,7 @@
                         "description": "applied to every unit in the group, e.g. \"Every unit in this group gains the Gun Line trait\"",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema172"
+                                "$ref": "#/definitions/__schema176"
                             }
                         ]
                     },
@@ -2602,7 +2637,7 @@
                         "description": "(validator 2.6.0) the only roles the `slot` effects of slot options picked in this group's slots may add: each effect's `roleChoices` is narrowed to them, and an option left with none isn't offered. `[]` = no option that adds a slot; left out, no limit",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema173"
+                                "$ref": "#/definitions/__schema177"
                             }
                         ]
                     },
@@ -2610,7 +2645,7 @@
                         "description": "(validator 2.7.0) while the group is in the list, each entry's `effects` apply to the matching units in reach, wherever they are, e.g. `[{ \"units\": \"@vehicles\", \"effects\": [{ \"kind\": \"specialRule\", \"rule\": { \"id\": \"fearless\" } }] }]`",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema174"
+                                "$ref": "#/definitions/__schema178"
                             }
                         ]
                     }
@@ -2624,16 +2659,16 @@
                 "additionalProperties": false
             }
         },
-        "__schema162": {
+        "__schema166": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema163": {
+        "__schema167": {
             "type": "boolean"
         },
-        "__schema164": {
+        "__schema168": {
             "type": "object",
             "properties": {
                 "min": {
@@ -2653,7 +2688,7 @@
             },
             "additionalProperties": false
         },
-        "__schema165": {
+        "__schema169": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -2662,7 +2697,7 @@
                 "type": "object",
                 "properties": {
                     "categories": {
-                        "$ref": "#/definitions/__schema166"
+                        "$ref": "#/definitions/__schema170"
                     }
                 },
                 "required": [
@@ -2672,26 +2707,26 @@
                 "description": "Limits the slot options a slot offers for one of its tags (validator 2.2.0). Where several restrictions apply to one tag on one slot (this and slotTag effects' `categories`), only options every one of them allows are offered"
             }
         },
-        "__schema166": {
+        "__schema170": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "only slot options with one of these `category`s are offered for the tag"
         },
-        "__schema167": {
+        "__schema171": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
                     "units": {
-                        "$ref": "#/definitions/__schema131"
+                        "$ref": "#/definitions/__schema135"
                     },
                     "count": {
-                        "$ref": "#/definitions/__schema168"
+                        "$ref": "#/definitions/__schema172"
                     },
                     "scope": {
-                        "$ref": "#/definitions/__schema169"
+                        "$ref": "#/definitions/__schema173"
                     }
                 },
                 "required": [
@@ -2701,7 +2736,7 @@
                 "description": "units the list must already hold before the group can be taken"
             }
         },
-        "__schema168": {
+        "__schema172": {
             "description": "matching units needed; left out = 1",
             "allOf": [
                 {
@@ -2709,25 +2744,25 @@
                 }
             ]
         },
-        "__schema169": {
+        "__schema173": {
             "description": "where they're counted: the group's contingent outside it (default) or its root group",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema170"
+                    "$ref": "#/definitions/__schema174"
                 }
             ]
         },
-        "__schema170": {
+        "__schema174": {
             "type": "string",
             "enum": [
                 "contingent",
                 "root"
             ]
         },
-        "__schema171": {
+        "__schema175": {
             "type": "string"
         },
-        "__schema172": {
+        "__schema176": {
             "type": "array",
             "items": {
                 "oneOf": [
@@ -2738,43 +2773,43 @@
                         "$ref": "#/definitions/__schema70"
                     },
                     {
-                        "$ref": "#/definitions/__schema79"
+                        "$ref": "#/definitions/__schema83"
                     },
                     {
-                        "$ref": "#/definitions/__schema89"
+                        "$ref": "#/definitions/__schema93"
                     },
                     {
-                        "$ref": "#/definitions/__schema97"
+                        "$ref": "#/definitions/__schema101"
                     },
                     {
-                        "$ref": "#/definitions/__schema104"
+                        "$ref": "#/definitions/__schema108"
                     },
                     {
-                        "$ref": "#/definitions/__schema152"
+                        "$ref": "#/definitions/__schema156"
                     }
                 ],
                 "description": "applied to every unit in the group, including units in slots added later"
             }
         },
-        "__schema173": {
+        "__schema177": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema174": {
+        "__schema178": {
             "type": "array",
             "items": {
                 "type": "object",
                 "properties": {
                     "units": {
-                        "$ref": "#/definitions/__schema175"
+                        "$ref": "#/definitions/__schema179"
                     },
                     "scope": {
-                        "$ref": "#/definitions/__schema176"
+                        "$ref": "#/definitions/__schema180"
                     },
                     "effects": {
-                        "$ref": "#/definitions/__schema178"
+                        "$ref": "#/definitions/__schema182"
                     }
                 },
                 "required": [
@@ -2784,37 +2819,37 @@
                 "description": "(validator 2.7.0) Effects a group gives units outside it, e.g. \"every Walker in a list with this group gains Fearless\""
             }
         },
-        "__schema175": {
+        "__schema179": {
             "description": "the units `effects` apply to, seen with their own traits and sub-faction modifiers; left out = every unit in reach",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema176": {
+        "__schema180": {
             "description": "which units are in reach: `list` (the default) = every unit in the list, in every contingent, allies included; `contingent` = the units in the group's contingent",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema177"
+                    "$ref": "#/definitions/__schema181"
                 }
             ]
         },
-        "__schema177": {
+        "__schema181": {
             "type": "string",
             "enum": [
                 "list",
                 "contingent"
             ]
         },
-        "__schema178": {
+        "__schema182": {
             "type": "array",
             "items": {
-                "$ref": "#/definitions/__schema179"
+                "$ref": "#/definitions/__schema183"
             },
             "description": "stat, special-rule, trait and slot-tag effects"
         },
-        "__schema179": {
+        "__schema183": {
             "oneOf": [
                 {
                     "$ref": "#/definitions/__schema63"
@@ -2823,21 +2858,21 @@
                     "$ref": "#/definitions/__schema70"
                 },
                 {
-                    "$ref": "#/definitions/__schema79"
+                    "$ref": "#/definitions/__schema83"
                 },
                 {
-                    "$ref": "#/definitions/__schema89"
+                    "$ref": "#/definitions/__schema93"
                 },
                 {
-                    "$ref": "#/definitions/__schema97"
+                    "$ref": "#/definitions/__schema101"
                 },
                 {
-                    "$ref": "#/definitions/__schema104"
+                    "$ref": "#/definitions/__schema108"
                 }
             ],
             "description": "applied to every matching unit in reach while the group is in the list, right after list choice values; an effect's `when` sees the unit's own slot and group, not this group's"
         },
-        "__schema180": {
+        "__schema184": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -2855,7 +2890,7 @@
                         "$ref": "#/definitions/__schema3"
                     },
                     "match": {
-                        "$ref": "#/definitions/__schema132"
+                        "$ref": "#/definitions/__schema136"
                     }
                 },
                 "required": [
@@ -2867,7 +2902,7 @@
                 "description": "A selector with a name, referenced as `@id` from expressions and selector fields"
             }
         },
-        "__schema181": {
+        "__schema185": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -2885,28 +2920,28 @@
                         "$ref": "#/definitions/__schema3"
                     },
                     "text": {
-                        "$ref": "#/definitions/__schema182"
+                        "$ref": "#/definitions/__schema186"
                     },
                     "slotTag": {
-                        "$ref": "#/definitions/__schema183"
-                    },
-                    "category": {
-                        "$ref": "#/definitions/__schema184"
-                    },
-                    "slotRoles": {
-                        "$ref": "#/definitions/__schema185"
-                    },
-                    "units": {
                         "$ref": "#/definitions/__schema187"
                     },
-                    "cost": {
+                    "category": {
                         "$ref": "#/definitions/__schema188"
                     },
-                    "effects": {
+                    "slotRoles": {
                         "$ref": "#/definitions/__schema189"
                     },
+                    "units": {
+                        "$ref": "#/definitions/__schema191"
+                    },
+                    "cost": {
+                        "$ref": "#/definitions/__schema192"
+                    },
+                    "effects": {
+                        "$ref": "#/definitions/__schema193"
+                    },
                     "when": {
-                        "$ref": "#/definitions/__schema194"
+                        "$ref": "#/definitions/__schema198"
                     }
                 },
                 "required": [
@@ -2919,10 +2954,10 @@
                 "description": "A choice made for a slot with the option's tag, applying its effects to the unit in the slot (and the group), e.g. special benefits or enhancements. One option per tag per slot."
             }
         },
-        "__schema182": {
+        "__schema186": {
             "type": "string"
         },
-        "__schema183": {
+        "__schema187": {
             "description": "offered on slots with this tag",
             "allOf": [
                 {
@@ -2930,7 +2965,7 @@
                 }
             ]
         },
-        "__schema184": {
+        "__schema188": {
             "description": "(validator 2.2.0) what kind of option this is among its tag's, e.g. `honour`; a slot's `tagOptions` and a slotTag effect's `categories` offer only options of the categories they name",
             "allOf": [
                 {
@@ -2938,29 +2973,29 @@
                 }
             ]
         },
-        "__schema185": {
+        "__schema189": {
             "description": "only offered on slots of these roles; left out = any role",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema186"
+                    "$ref": "#/definitions/__schema190"
                 }
             ]
         },
-        "__schema186": {
+        "__schema190": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema187": {
+        "__schema191": {
             "description": "only offered on slots whose unit matches, seen as it stands before slot-option effects (its traits from option and group effects included), e.g. `{ \"traits\": [\"Field Army\"] }` for an option only Field Army units may take; left out = any unit",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema188": {
+        "__schema192": {
             "description": "added to the cost of the unit in the slot",
             "allOf": [
                 {
@@ -2968,7 +3003,7 @@
                 }
             ]
         },
-        "__schema189": {
+        "__schema193": {
             "type": "array",
             "items": {
                 "oneOf": [
@@ -2979,37 +3014,37 @@
                         "$ref": "#/definitions/__schema70"
                     },
                     {
-                        "$ref": "#/definitions/__schema79"
+                        "$ref": "#/definitions/__schema83"
                     },
                     {
-                        "$ref": "#/definitions/__schema89"
+                        "$ref": "#/definitions/__schema93"
                     },
                     {
-                        "$ref": "#/definitions/__schema97"
+                        "$ref": "#/definitions/__schema101"
                     },
                     {
-                        "$ref": "#/definitions/__schema152"
+                        "$ref": "#/definitions/__schema156"
                     },
                     {
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema190"
+                                "$ref": "#/definitions/__schema194"
                             },
                             "roleChoices": {
-                                "$ref": "#/definitions/__schema129"
+                                "$ref": "#/definitions/__schema133"
                             },
                             "units": {
-                                "$ref": "#/definitions/__schema130"
+                                "$ref": "#/definitions/__schema134"
                             },
                             "source": {
-                                "$ref": "#/definitions/__schema142"
+                                "$ref": "#/definitions/__schema146"
                             },
                             "effects": {
-                                "$ref": "#/definitions/__schema150"
+                                "$ref": "#/definitions/__schema154"
                             },
                             "count": {
-                                "$ref": "#/definitions/__schema191"
+                                "$ref": "#/definitions/__schema195"
                             }
                         },
                         "required": [
@@ -3023,10 +3058,10 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema192"
+                                "$ref": "#/definitions/__schema196"
                             },
                             "roles": {
-                                "$ref": "#/definitions/__schema193"
+                                "$ref": "#/definitions/__schema197"
                             }
                         },
                         "required": [
@@ -3039,11 +3074,11 @@
                 ]
             }
         },
-        "__schema190": {
+        "__schema194": {
             "type": "string",
             "const": "slot"
         },
-        "__schema191": {
+        "__schema195": {
             "description": "how many such slots the option adds to the group (default 1), each holding its own unit (validator 2.4.0); with several `roleChoices` the player picks one role, which all of them take, e.g. `{ \"kind\": \"slot\", \"roleChoices\": [\"support\"], \"count\": 3 }`",
             "allOf": [
                 {
@@ -3051,17 +3086,17 @@
                 }
             ]
         },
-        "__schema192": {
+        "__schema196": {
             "type": "string",
             "const": "allowedRoles"
         },
-        "__schema193": {
+        "__schema197": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema194": {
+        "__schema198": {
             "description": "(validator 2.6.0) only offered while true, seeing the unit as its `units` does; a pick whose `when` turns false is an issue. E.g. `{ \"if\": \"group.is(group:gun-line)\", \"message\": \"Only in a Gun Line\" }`",
             "allOf": [
                 {
@@ -3069,7 +3104,7 @@
                 }
             ]
         },
-        "__schema195": {
+        "__schema199": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3087,7 +3122,7 @@
                         "$ref": "#/definitions/__schema3"
                     },
                     "values": {
-                        "$ref": "#/definitions/__schema196"
+                        "$ref": "#/definitions/__schema200"
                     },
                     "default": {
                         "$ref": "#/definitions/__schema3"
@@ -3103,7 +3138,7 @@
                 "description": "A choice made alongside an option, defined once and shared by every option that offers it"
             }
         },
-        "__schema196": {
+        "__schema200": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3124,7 +3159,7 @@
                         "description": "resource id → multiplier for the option's cost, e.g. a turret mount `{ \"points\": 3 }`",
                         "allOf": [
                             {
-                                "$ref": "#/definitions/__schema197"
+                                "$ref": "#/definitions/__schema201"
                             }
                         ]
                     },
@@ -3144,7 +3179,7 @@
                 "additionalProperties": false
             }
         },
-        "__schema197": {
+        "__schema201": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3153,15 +3188,15 @@
                 "type": "number"
             }
         },
-        "__schema198": {
+        "__schema202": {
             "description": "list rules that apply to contingents using this faction (or sub-faction), e.g. a rule about this faction's own traits",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema199"
+                    "$ref": "#/definitions/__schema203"
                 }
             ]
         },
-        "__schema199": {
+        "__schema203": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3172,7 +3207,7 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema200"
+                                "$ref": "#/definitions/__schema204"
                             },
                             "id": {
                                 "$ref": "#/definitions/__schema3"
@@ -3181,16 +3216,16 @@
                                 "$ref": "#/definitions/__schema3"
                             },
                             "units": {
-                                "$ref": "#/definitions/__schema201"
+                                "$ref": "#/definitions/__schema205"
                             },
                             "contingentTypes": {
-                                "$ref": "#/definitions/__schema202"
+                                "$ref": "#/definitions/__schema206"
                             },
                             "max": {
-                                "$ref": "#/definitions/__schema204"
+                                "$ref": "#/definitions/__schema208"
                             },
                             "message": {
-                                "$ref": "#/definitions/__schema205"
+                                "$ref": "#/definitions/__schema209"
                             }
                         },
                         "required": [
@@ -3207,28 +3242,28 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema206"
+                                "$ref": "#/definitions/__schema210"
                             },
                             "id": {
                                 "$ref": "#/definitions/__schema3"
                             },
                             "units": {
-                                "$ref": "#/definitions/__schema207"
-                            },
-                            "groupTypes": {
-                                "$ref": "#/definitions/__schema208"
-                            },
-                            "scope": {
-                                "$ref": "#/definitions/__schema209"
-                            },
-                            "min": {
-                                "$ref": "#/definitions/__schema210"
-                            },
-                            "max": {
                                 "$ref": "#/definitions/__schema211"
                             },
-                            "message": {
+                            "groupTypes": {
                                 "$ref": "#/definitions/__schema212"
+                            },
+                            "scope": {
+                                "$ref": "#/definitions/__schema213"
+                            },
+                            "min": {
+                                "$ref": "#/definitions/__schema214"
+                            },
+                            "max": {
+                                "$ref": "#/definitions/__schema215"
+                            },
+                            "message": {
+                                "$ref": "#/definitions/__schema216"
                             }
                         },
                         "required": [
@@ -3244,16 +3279,16 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema213"
+                                "$ref": "#/definitions/__schema217"
                             },
                             "id": {
                                 "$ref": "#/definitions/__schema3"
                             },
                             "scope": {
-                                "$ref": "#/definitions/__schema214"
+                                "$ref": "#/definitions/__schema218"
                             },
                             "groupTypes": {
-                                "$ref": "#/definitions/__schema216"
+                                "$ref": "#/definitions/__schema220"
                             },
                             "when": {
                                 "$ref": "#/definitions/__schema50"
@@ -3270,33 +3305,33 @@
                 ]
             }
         },
-        "__schema200": {
+        "__schema204": {
             "type": "string",
             "const": "resourceCap"
         },
-        "__schema201": {
+        "__schema205": {
             "description": "count only these units; left out = every unit",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema202": {
+        "__schema206": {
             "description": "count only units in contingents whose root group is one of these types",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema203"
+                    "$ref": "#/definitions/__schema207"
                 }
             ]
         },
-        "__schema203": {
+        "__schema207": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema204": {
+        "__schema208": {
             "anyOf": [
                 {
                     "type": "object",
@@ -3331,27 +3366,27 @@
                 }
             ]
         },
-        "__schema205": {
+        "__schema209": {
             "type": "string"
         },
-        "__schema206": {
+        "__schema210": {
             "type": "string",
             "const": "count"
         },
-        "__schema207": {
+        "__schema211": {
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema131"
+                    "$ref": "#/definitions/__schema135"
                 }
             ]
         },
-        "__schema208": {
+        "__schema212": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema209": {
+        "__schema213": {
             "type": "string",
             "enum": [
                 "group",
@@ -3359,60 +3394,60 @@
                 "list"
             ]
         },
-        "__schema210": {
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema22"
-                }
-            ]
-        },
-        "__schema211": {
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema22"
-                }
-            ]
-        },
-        "__schema212": {
-            "type": "string"
-        },
-        "__schema213": {
-            "type": "string",
-            "const": "expression"
-        },
         "__schema214": {
-            "description": "`list` (default): the condition is checked once for the whole list. `group`: checked once for each group (of the listed `groupTypes`, or any) with `group`, `contingent`, `root`, `main` and `list` available; the message is reported for each group that fails",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema215"
+                    "$ref": "#/definitions/__schema22"
                 }
             ]
         },
         "__schema215": {
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema22"
+                }
+            ]
+        },
+        "__schema216": {
+            "type": "string"
+        },
+        "__schema217": {
+            "type": "string",
+            "const": "expression"
+        },
+        "__schema218": {
+            "description": "`list` (default): the condition is checked once for the whole list. `group`: checked once for each group (of the listed `groupTypes`, or any) with `group`, `contingent`, `root`, `main` and `list` available; the message is reported for each group that fails",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema219"
+                }
+            ]
+        },
+        "__schema219": {
             "type": "string",
             "enum": [
                 "list",
                 "group"
             ]
         },
-        "__schema216": {
+        "__schema220": {
             "description": "with `scope: \"group\"`: only groups of these types",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema217"
+                    "$ref": "#/definitions/__schema221"
                 }
             ]
         },
-        "__schema217": {
+        "__schema221": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema218": {
+        "__schema222": {
             "type": "string"
         },
-        "__schema219": {
+        "__schema223": {
             "type": "object",
             "properties": {
                 "faction": {
@@ -3428,7 +3463,7 @@
             ],
             "additionalProperties": false
         },
-        "__schema220": {
+        "__schema224": {
             "description": "one of the parent's `subFactionGroups`; left out, the `default` group. Sub-factions that can be taken together (different groups, or one group whose `max` may exceed 1) must not define the same record differently",
             "allOf": [
                 {
@@ -3436,7 +3471,7 @@
                 }
             ]
         },
-        "__schema221": {
+        "__schema225": {
             "description": "when the sub-faction may be taken, checked for the contingent it is taken for. Expressions may use `contingent`, `root`, `main` and `list`, e.g. `choice(stance) == defensive` or `main.is(subfaction:x)`",
             "allOf": [
                 {
@@ -3444,15 +3479,15 @@
                 }
             ]
         },
-        "__schema222": {
+        "__schema226": {
             "description": "records that intentionally replace the parent's (same kind and id); any other collision is an error",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema223"
+                    "$ref": "#/definitions/__schema227"
                 }
             ]
         },
-        "__schema223": {
+        "__schema227": {
             "type": "array",
             "items": {
                 "type": "object",
@@ -3483,15 +3518,15 @@
                 "additionalProperties": false
             }
         },
-        "__schema224": {
+        "__schema228": {
             "description": "options added to the parent's faction upgrades (shared lists), keyed by the upgrade's id, then by option id (validator 2.12.0). They are appended to the list once every taken sub-faction's records and overrides are merged in, and never replace an option, so an id the list already has is an error. Sub-factions that can be taken together must add an id identically",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema225"
+                    "$ref": "#/definitions/__schema229"
                 }
             ]
         },
-        "__schema225": {
+        "__schema229": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3506,7 +3541,7 @@
                 }
             }
         },
-        "__schema226": {
+        "__schema230": {
             "type": "object",
             "propertyNames": {
                 "$ref": "#/definitions/__schema3"
@@ -3524,10 +3559,10 @@
                         "$ref": "#/definitions/__schema3"
                     },
                     "selector": {
-                        "$ref": "#/definitions/__schema131"
+                        "$ref": "#/definitions/__schema135"
                     },
                     "actions": {
-                        "$ref": "#/definitions/__schema227"
+                        "$ref": "#/definitions/__schema231"
                     }
                 },
                 "required": [
@@ -3540,7 +3575,7 @@
                 "description": "A sub-faction rule applied to every unit of the parent (and sub-faction) it selects"
             }
         },
-        "__schema227": {
+        "__schema231": {
             "type": "array",
             "items": {
                 "oneOf": [
@@ -3565,10 +3600,10 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema228"
+                                "$ref": "#/definitions/__schema232"
                             },
                             "message": {
-                                "$ref": "#/definitions/__schema229"
+                                "$ref": "#/definitions/__schema233"
                             }
                         },
                         "required": [
@@ -3582,16 +3617,16 @@
                         "type": "object",
                         "properties": {
                             "kind": {
-                                "$ref": "#/definitions/__schema230"
+                                "$ref": "#/definitions/__schema234"
                             },
                             "gear": {
-                                "$ref": "#/definitions/__schema231"
+                                "$ref": "#/definitions/__schema235"
                             },
                             "except": {
-                                "$ref": "#/definitions/__schema232"
+                                "$ref": "#/definitions/__schema236"
                             },
                             "message": {
-                                "$ref": "#/definitions/__schema234"
+                                "$ref": "#/definitions/__schema238"
                             }
                         },
                         "required": [
@@ -3608,65 +3643,40 @@
                         "$ref": "#/definitions/__schema70"
                     },
                     {
-                        "$ref": "#/definitions/__schema79"
+                        "$ref": "#/definitions/__schema83"
                     },
                     {
-                        "$ref": "#/definitions/__schema89"
+                        "$ref": "#/definitions/__schema93"
                     },
                     {
-                        "$ref": "#/definitions/__schema97"
+                        "$ref": "#/definitions/__schema101"
                     },
                     {
-                        "$ref": "#/definitions/__schema104"
+                        "$ref": "#/definitions/__schema108"
                     }
                 ]
             }
         },
-        "__schema228": {
+        "__schema232": {
             "type": "string",
             "const": "unavailable"
         },
-        "__schema229": {
+        "__schema233": {
             "type": "string"
         },
-        "__schema230": {
+        "__schema234": {
             "type": "string",
             "const": "lockGear"
         },
-        "__schema231": {
+        "__schema235": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema41"
             },
             "description": "the gear locked: weapons or equipment of the faction (sub-faction merged in)"
         },
-        "__schema232": {
-            "description": "ids of upgrades whose picks may still take the gear: a unit upgrade with that id, a sub-faction `addUpgrade` copy of the faction upgrade with that id, or options reached through a reference to it. Left out, the gear can't be exchanged at all",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema233"
-                }
-            ]
-        },
-        "__schema233": {
-            "type": "array",
-            "items": {
-                "$ref": "#/definitions/__schema3"
-            }
-        },
-        "__schema234": {
-            "description": "shown to players on a locked option and on a pick of one, e.g. `Highland squads exchange their rifles only for sidearms`. Left out, the app writes one from the gear and `except`",
-            "allOf": [
-                {
-                    "$ref": "#/definitions/__schema235"
-                }
-            ]
-        },
-        "__schema235": {
-            "type": "string"
-        },
         "__schema236": {
-            "description": "slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ \"groupTypes\": [\"core\", \"allied\"], \"replace\": { \"from\": [\"troop\"], \"to\": \"support\" } }]`: the root group's Troop slots are Support slots. Several sub-factions' changes apply together; two that change one role of a group differently are a list issue",
+            "description": "ids of upgrades whose picks may still take the gear: a unit upgrade with that id, a sub-faction `addUpgrade` copy of the faction upgrade with that id, or options reached through a reference to it. Left out, the gear can't be exchanged at all",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema237"
@@ -3676,13 +3686,38 @@
         "__schema237": {
             "type": "array",
             "items": {
+                "$ref": "#/definitions/__schema3"
+            }
+        },
+        "__schema238": {
+            "description": "shown to players on a locked option and on a pick of one, e.g. `Highland squads exchange their rifles only for sidearms`. Left out, the app writes one from the gear and `except`",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema239"
+                }
+            ]
+        },
+        "__schema239": {
+            "type": "string"
+        },
+        "__schema240": {
+            "description": "slot roles changed in the contingent that took this sub-faction (validator 2.15.0), e.g. `[{ \"groupTypes\": [\"core\", \"allied\"], \"replace\": { \"from\": [\"troop\"], \"to\": \"support\" } }]`: the root group's Troop slots are Support slots. Several sub-factions' changes apply together; two that change one role of a group differently are a list issue",
+            "allOf": [
+                {
+                    "$ref": "#/definitions/__schema241"
+                }
+            ]
+        },
+        "__schema241": {
+            "type": "array",
+            "items": {
                 "type": "object",
                 "properties": {
                     "groupTypes": {
-                        "$ref": "#/definitions/__schema238"
+                        "$ref": "#/definitions/__schema242"
                     },
                     "replace": {
-                        "$ref": "#/definitions/__schema240"
+                        "$ref": "#/definitions/__schema244"
                     }
                 },
                 "required": [
@@ -3692,28 +3727,28 @@
                 "description": "(validator 2.15.0) turns the slots of some roles into slots of another role, in the contingent that took the sub-faction: every slot of a reached group, its own and those slot options and special rules add. A changed slot is a slot of its new role: units of that role fill it, it grants as that role, and slot options' `slotRoles` match it. A unit's own role doesn't change, so `role:` counts, selectors and list rules are unaffected. All changes in force apply at once to the roles the records give, so they never chain"
             }
         },
-        "__schema238": {
+        "__schema242": {
             "description": "ids of game `groupTypes`: the change reaches the groups of these types in the contingent that took the sub-faction. Left out, every group of the contingent. A contingent has one root group, so listing the root types means its root group",
             "allOf": [
                 {
-                    "$ref": "#/definitions/__schema239"
+                    "$ref": "#/definitions/__schema243"
                 }
             ]
         },
-        "__schema239": {
+        "__schema243": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             }
         },
-        "__schema240": {
+        "__schema244": {
             "type": "object",
             "properties": {
                 "from": {
-                    "$ref": "#/definitions/__schema241"
+                    "$ref": "#/definitions/__schema245"
                 },
                 "to": {
-                    "$ref": "#/definitions/__schema242"
+                    "$ref": "#/definitions/__schema246"
                 }
             },
             "required": [
@@ -3723,14 +3758,14 @@
             "additionalProperties": false,
             "description": "each role of a reached slot that is one of `from` becomes `to`, e.g. `{ \"from\": [\"troop\"], \"to\": \"support\" }`. Slots keep their tags, `units`, `unitWhen` and effects"
         },
-        "__schema241": {
+        "__schema245": {
             "type": "array",
             "items": {
                 "$ref": "#/definitions/__schema3"
             },
             "description": "ids of game `roles`: a slot role that is one of these is replaced"
         },
-        "__schema242": {
+        "__schema246": {
             "description": "the id of the game `roles` entry the slot takes instead",
             "allOf": [
                 {

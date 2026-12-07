@@ -220,10 +220,26 @@ export const SpecialRuleSelectionSchema = z.strictObject({
     value: z.string().optional(),
 });
 
+export const WeaponFilterSchema = z
+    .strictObject({
+        templates: z
+            .array(SlugSchema)
+            .optional()
+            .describe(
+                "weapon stat template ids of the game: a weapon profile matches when its template (its own `template`, else its weapon's) is one of them. Left out, every weapon profile matches"
+            ),
+    })
+    .describe(
+        '(validator 2.17.0) Picks the weapon profiles of the gear a unit holds, e.g. `{ "templates": ["melee"] }` for its melee weapons'
+    );
+
 export const SpecialRuleEffectSchema = z
     .strictObject({
         kind: z.literal('specialRule'),
         profiles: ProfileFilterSchema.optional(),
+        weapons: WeaponFilterSchema.optional().describe(
+            "(validator 2.17.0) with it, the effect changes the special rules of the weapons the unit holds instead of its profiles': `remove`, `replace` and `rule` act on every matching profile of every weapon of the unit's gear as played (default gear and picks, after swaps), on every model. Weapon records and the unit's own rules don't change; equipment weapon profiles aren't weapons and don't change. Not with `profiles`, and not inside a model effect. Its `when` is checked for the whole unit, without `profile`"
+        ),
         rule: SpecialRuleSelectionSchema.optional().describe(
             'the rule each picked profile gains'
         ),
@@ -245,7 +261,7 @@ export const SpecialRuleEffectSchema = z
         when: ConditionSchema.optional(),
     })
     .describe(
-        "changes the special rules of the profiles `profiles` picks (all of them when left out) and the unit's own: `remove`, then `replace`, then `rule` (added). Needs at least one of the three"
+        "changes the special rules of the profiles `profiles` picks (all of them when left out) and the unit's own, or with `weapons` those of the unit's weapons: `remove`, then `replace`, then `rule` (added). Needs at least one of the three"
     );
 
 export const TraitEffectSchema = z
@@ -363,7 +379,10 @@ const onSplitModel = <T extends z.ZodRawShape>(shape: T, description: string) =>
                 issue.code === 'unrecognized_keys' &&
                 issue.keys.includes('profiles')
                     ? "an effect inside a model effect has no `profiles`: it reaches the split-off model only. To choose where the model comes from, give the model effect's own `profiles`"
-                    : undefined,
+                    : issue.code === 'unrecognized_keys' &&
+                        issue.keys.includes('weapons')
+                      ? "a special-rule effect inside a model effect has no `weapons`: the split-off model keeps its gear under its source profile, so it has no weapons of its own to change. Put the effect outside the model effect to change the whole unit's weapons"
+                      : undefined,
         })
         .describe(description);
 
@@ -375,7 +394,8 @@ export const SplitModelEffectSchema = z.discriminatedUnion(
             'stat changes to the split-off model; its `when` may use `profile`, meaning that model'
         ),
         onSplitModel(
-            SpecialRuleEffectSchema.omit({ profiles: true }).shape,
+            SpecialRuleEffectSchema.omit({ profiles: true, weapons: true })
+                .shape,
             "changes the split-off model's special rules: `remove`, then `replace`, then `rule` (added)"
         ),
         onSplitModel(

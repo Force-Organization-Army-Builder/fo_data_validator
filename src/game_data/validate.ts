@@ -60,10 +60,12 @@ import type {
     FactionUpgrade,
     LockGearAction,
     UnitModifier,
+    Weapon,
 } from '../types';
 import { slotSources } from './slot_sources';
 import { withAddedOptions } from './added_options';
 import { lockedGearOptions } from './gear_locks';
+import { matchesWeaponFilter } from './weapon_filters';
 import { buildVocabulary, definedTraits, subTypeTags } from './vocabulary';
 
 /*
@@ -188,6 +190,16 @@ type Scope = {
     unitStats: Set<string>;
     /* unit stats some template marks `numeric`, which an `add` can shift */
     numericStats: Set<string>;
+};
+
+/*
+ * The weapons a weapon effect could reach (validator 2.17.0), for the
+ * warning when none has a profile it picks, and who they belong to, for its
+ * message
+ */
+type WeaponReach = {
+    weapons: () => ReadonlyArray<Weapon>;
+    what: string;
 };
 
 class Validator {
@@ -1026,10 +1038,127 @@ class Validator {
                         this.report(at, 'needs a message for players');
                 } else if (action.kind === 'lockGear')
                     this.lockGear(at, action, modifier, parent, scope);
-                else this.effect(at, action, scope, FIELD_SCOPES.effect);
+                else
+                    this.effect(at, action, scope, FIELD_SCOPES.effect, false, {
+                        weapons: () =>
+                            this.modifierWeapons(modifier, parent, scope),
+                        what: 'no unit this modifier may select',
+                    });
             });
         }
         this.ids('unitModifiers', sub.unitModifiers);
+    }
+
+    /*
+     * The units a unit modifier may select, judged on the selector's
+     * `unitIds` and `roles` only (traits, profiles and rules can come from
+     * other effects), among the parent's and its sub-factions' units; each
+     * one's upgrades as played, with the addUpgrade copies any sub-faction of
+     * the parent may give it; and the faction upgrades their references
+     * reach, with every sub-faction's additions
+     */
+    private modifierReach(
+        modifier: UnitModifier,
+        parent: Faction,
+        scope: Scope
+    ) {
+        const subs = this.set.subFactions
+            .map((s) => s.data)
+            .filter((s) => s.parent.faction === parent.id);
+        const families = [parent, ...subs];
+        const units = families.flatMap((r) => Object.values(r.units ?? {}));
+        const factionUpgrades = withAddedOptions<FactionUpgrade>(
+            Object.assign({}, ...families.map((r) => r.upgrades ?? {})),
+            subs
+        );
+        const mayMatch = (unit: Unit, selector: UnitSelectorOrRef) => {
+            const match =
+                typeof selector === 'string'
+                    ? (
+                          scope.records.selectors?.[selector.slice(1)] ??
+                          scope.game.selectors?.[selector.slice(1)]
+                      )?.match
+                    : selector;
+            if (!match) return true;
+            return (
+                (!match.unitIds || match.unitIds.includes(unit.id)) &&
+                (!match.roles || match.roles.includes(unit.role))
+            );
+        };
+        const selected = units.filter((unit) =>
+            mayMatch(unit, modifier.selector)
+        );
+        const played = selected.map((unit) => {
+            const upgrades: Record<string, Upgrade> = {
+                ...(unit.upgrades ?? {}),
+            };
+            for (const sub of subs)
+                for (const m of Object.values(sub.unitModifiers ?? {})) {
+                    if (!mayMatch(unit, m.selector)) continue;
+                    for (const action of m.actions)
+                        if (action.kind === 'addUpgrade') {
+                            const added = factionUpgrades[action.upgradeId];
+                            if (added) upgrades[added.id] = added;
+                        }
+                }
+            return upgrades;
+        });
+        return { units, factionUpgrades, selected, played };
+    }
+
+    /*
+     * The weapons the units a unit modifier may select could hold (validator
+     * 2.17.0): their default gear and every weapon an option of their
+     * upgrades as played gives, by `weaponRefs` or a swap's `to`, options
+     * reached through references included
+     */
+    private modifierWeapons(
+        modifier: UnitModifier,
+        parent: Faction,
+        scope: Scope
+    ): Array<Weapon> {
+        const { factionUpgrades, selected, played } = this.modifierReach(
+            modifier,
+            parent,
+            scope
+        );
+        const ids = new Set<string>();
+        const give = (refs: ReadonlyArray<GearRef>) => {
+            for (const ref of refs) if (ref.kind === 'weapon') ids.add(ref.id);
+        };
+        selected.forEach((unit, i) => {
+            give(unit.defaultGear ?? []);
+            for (const upgrade of Object.values(played[i]))
+                for (const o of Object.values(upgrade.options)) {
+                    const options =
+                        'target' in o
+                            ? Object.values(
+                                  factionUpgrades[o.target]?.options ?? {}
+                              )
+                            : [o];
+                    for (const option of options) {
+                        option.weaponRefs?.forEach((id) => ids.add(id));
+                        give((option.swaps ?? []).map((swap) => swap.to));
+                    }
+                }
+        });
+        return [...ids].flatMap((id) => {
+            const weapon = scope.records.weapons?.[id];
+            return weapon ? [weapon] : [];
+        });
+    }
+
+    /* Every weapon of every loaded faction and sub-faction */
+    private loadedWeapons?: Array<Weapon>;
+
+    private anyWeapons(): Array<Weapon> {
+        if (!this.loadedWeapons) {
+            const { factions, subFactions } = this.set;
+            this.loadedWeapons = [...factions, ...subFactions].flatMap((f) =>
+                Object.values(f.data.weapons ?? {})
+            );
+        }
+        return this.loadedWeapons;
     }
 
     /*
@@ -1065,49 +1194,11 @@ class Validator {
                 'the message is empty; write one for players, or leave it out for the app to write one'
             );
 
-        const subs = this.set.subFactions
-            .map((s) => s.data)
-            .filter((s) => s.parent.faction === parent.id);
-        const families = [parent, ...subs];
-        const units = families.flatMap((r) => Object.values(r.units ?? {}));
-        const factionUpgrades = withAddedOptions<FactionUpgrade>(
-            Object.assign({}, ...families.map((r) => r.upgrades ?? {})),
-            subs
+        const { units, factionUpgrades, played } = this.modifierReach(
+            modifier,
+            parent,
+            scope
         );
-        const mayMatch = (unit: Unit, selector: UnitSelectorOrRef) => {
-            const match =
-                typeof selector === 'string'
-                    ? (
-                          scope.records.selectors?.[selector.slice(1)] ??
-                          scope.game.selectors?.[selector.slice(1)]
-                      )?.match
-                    : selector;
-            if (!match) return true;
-            return (
-                (!match.unitIds || match.unitIds.includes(unit.id)) &&
-                (!match.roles || match.roles.includes(unit.role))
-            );
-        };
-        const selected = units.filter((unit) =>
-            mayMatch(unit, modifier.selector)
-        );
-        // each selected unit's upgrades, with the addUpgrade copies any
-        // sub-faction of the parent may give it
-        const played = selected.map((unit) => {
-            const upgrades: Record<string, Upgrade> = {
-                ...(unit.upgrades ?? {}),
-            };
-            for (const sub of subs)
-                for (const m of Object.values(sub.unitModifiers ?? {})) {
-                    if (!mayMatch(unit, m.selector)) continue;
-                    for (const action of m.actions)
-                        if (action.kind === 'addUpgrade') {
-                            const added = factionUpgrades[action.upgradeId];
-                            if (added) upgrades[added.id] = added;
-                        }
-                }
-            return upgrades;
-        });
 
         const except = lock.except;
         if (except) {
@@ -2280,7 +2371,8 @@ class Validator {
             | ModelEffect,
         scope: Scope,
         scopes: ReadonlyArray<BuiltInScope>,
-        onModel = false
+        onModel = false,
+        reach?: WeaponReach
     ) {
         if (effect.kind === 'model') {
             this.modelEffect(path, effect, scope, scopes);
@@ -2312,7 +2404,9 @@ class Validator {
                     );
             }
         } else if (effect.kind === 'specialRule') {
-            this.specialRuleEffect(path, effect, scope);
+            this.specialRuleEffect(path, effect, scope, reach);
+            // with `weapons` it changes the unit's weapons: no profile to look at
+            if (effect.weapons) scopes = scopes.filter((s) => s !== 'profile');
         } else if (effect.kind === 'slotTag') {
             this.slotTagEffect(path, effect, scope);
             // it tags the slot, not a profile
@@ -2558,9 +2652,11 @@ class Validator {
     private specialRuleEffect(
         path: string,
         effect: SpecialRuleEffect,
-        scope: Scope
+        scope: Scope,
+        reach?: WeaponReach
     ) {
         const { rule, remove, replace } = effect;
+        if (effect.weapons) this.weaponFilter(path, effect, scope, reach);
         if (!rule && !remove && !replace)
             this.report(
                 path,
@@ -2608,6 +2704,84 @@ class Validator {
                     'warning'
                 );
         }
+    }
+
+    /*
+     * A special-rule effect's `weapons` filter (validator 2.17.0): not with
+     * `profiles`, known weapon templates, a rule that means something on a
+     * weapon, and some weapon in reach with a profile it picks. What is in
+     * reach is loose, so the warning is never wrong: the weapons the units a
+     * unit modifier may select could hold, else every loaded weapon
+     */
+    private weaponFilter(
+        path: string,
+        effect: SpecialRuleEffect,
+        scope: Scope,
+        reach?: WeaponReach
+    ) {
+        const filter = effect.weapons!;
+        const at = `${path}/weapons`;
+        if (effect.profiles)
+            this.report(
+                `${path}/profiles`,
+                "a special-rule effect with weapons changes the weapons of the whole unit; profiles can't limit it"
+            );
+        const { templates } = filter;
+        const weaponTemplates = keys(scope.game.stats.weapon);
+        if (templates) {
+            if (!templates.length)
+                this.report(
+                    `${at}/templates`,
+                    'templates is empty, so the effect changes no weapon; list weapon templates, or leave templates out for every weapon'
+                );
+            this.duplicates(`${at}/templates`, templates, 'template');
+            for (const id of new Set(templates)) {
+                if (weaponTemplates.includes(id)) continue;
+                this.report(
+                    `${at}/templates`,
+                    id in scope.game.stats.unit
+                        ? `'${id}' is a unit template, not a weapon template; use one of ${weaponTemplates.join(', ')}`
+                        : `unknown weapon template '${id}'${didYouMean(id, weaponTemplates)}`
+                );
+            }
+        }
+
+        const granting = [
+            [path, effect.rule],
+            [`${path}/replace/to`, effect.replace?.to],
+        ] as const;
+        for (const [where, selection] of granting) {
+            if (!selection) continue;
+            const rule =
+                scope.records.specialRules?.[selection.id] ??
+                scope.game.specialRules?.[selection.id];
+            if (rule && (rule.grants || rule.slots))
+                this.report(
+                    where,
+                    `'${selection.id}' has ${rule.grants ? 'grants' : 'slots'}, but rules on weapons don't grant resources or slots; only rules the unit and its profiles hold do`,
+                    'warning'
+                );
+        }
+
+        // an empty or unknown template is an error already
+        if (
+            templates &&
+            (!templates.length ||
+                templates.some((id) => !weaponTemplates.includes(id)))
+        )
+            return;
+        const weapons = reach ? reach.weapons() : this.anyWeapons();
+        const matches = weapons.some((weapon) =>
+            weapon.profiles.some((profile) =>
+                matchesWeaponFilter(filter, weapon, profile)
+            )
+        );
+        if (!matches)
+            this.report(
+                at,
+                `${reach?.what ?? 'no loaded faction'} has ${templates ? `a weapon profile with template ${templates.map((t) => `'${t}'`).join(' or ')}` : 'a weapon'}, so the effect changes nothing`,
+                'warning'
+            );
     }
 
     /*

@@ -370,6 +370,20 @@ A special-rule effect can also take rules away (validator ≥2.5.0), for rules s
 - An effect only acts on the rules the unit holds at its step (see the order below). In a slot option, the last step, it sees every rule however the unit got it.
 - To offer such a change to each unit of a group as the player's choice, see [Slot options](#slot-options-benefits-for-tagged-slots). For a change every unit in the group gets, put the effect in the group's `effects`.
 
+**Rules on the unit's weapons** (validator ≥2.17.0). With `weapons`, a special-rule effect changes the rules of the weapons the unit holds instead of its models', for rules such as "every model in the unit gains Armoured (1) on its melee weapons":
+
+```json
+{ "kind": "specialRule", "weapons": { "templates": ["melee"] }, "rule": { "id": "armoured", "value": "1" } }
+```
+
+- **Which profiles:** every profile of every weapon the unit holds as played (default gear and picks, after swaps), on every model, whose template is in `templates`: the profile's own `template`, else the weapon's. A spear with a thrown and a melee profile changes only on its melee profile. Leave `templates` out to change every weapon profile (`"weapons": {}`); an empty `templates` is an error.
+- **What changes:** the weapon profiles' `specialRules`, with the same `remove`, `replace` and `rule` as above. The unit's own rules, the weapon records (so the same weapon on another unit) and equipment weapon profiles (a grenade's) don't change.
+- **What reads it:** only the display (weapon tables, exports, summaries). Rules on weapons don't count for selector `specialRules`, a rule's `grants` or its `slots`, so giving weapons a rule with `grants` or `slots` is a warning.
+- **Not with `profiles`** (an error), and not inside a `model` effect (a shape error): the effect reaches the whole unit's weapons. Its `when` is checked for the whole unit and can't use `profile`.
+- **Allowed** wherever a special-rule effect is: upgrade options, slot options, unit modifiers, groups, slots, list choice values and `listEffects`. In an upgrade option it changes every matching weapon of the unit, not only the one the option gives; a rule that belongs to one weapon goes on its record.
+- **Checks:** a template that isn't a weapon template of the game is an error (with a hint for a unit template); a template listed twice is a warning, and so is a filter no weapon in reach has a profile for: the weapons the units a unit modifier may select could hold (by its selector's `unitIds` and `roles`), else every loaded weapon.
+- `examples/full`'s `sharpened-blades` (game slot options) gives Armoured (1) to a troop unit's melee weapons.
+
 A **trait effect** changes the unit's traits. Without `profiles` it changes the whole unit, and its `when` can't use `profile`:
 
 ```json
@@ -445,7 +459,7 @@ A **`model` effect** (validator ≥2.10.0) is for "one model in the unit, chosen
 - **Where the model comes from:** `profiles` (a profile filter) picks the profiles it may come from, and the first one in record order with a model gives it. Left out, every profile, which is what a one-profile unit needs. Only the unit record's profiles count, so two `model` effects make two separate models.
 - **What it shows:** a unit of five shows "4× Battle Construct" and "1× Battle Construct (Lead Construct)": the source profile's name and the name of what gives the effect, or your own `name`. The unit keeps its model count and cost.
 - **Gear:** the split-off model keeps its gear and its gear choices. Default gear and per-model upgrades still count it under its source profile, so the options offered and saved picks don't change.
-- **Inside:** stat, special-rule, trait, sub-type and (validator ≥2.14.0) unit-type effects, without `profiles` (a shape error says why). Their `when` may use `profile`, meaning the split-off model. The `model` effect's own `when` decides whether the split happens and can't use `profile`.
+- **Inside:** stat, special-rule, trait, sub-type and (validator ≥2.14.0) unit-type effects, without `profiles` (a shape error says why). A special-rule effect inside has no `weapons` either: the split-off model keeps its gear under its source profile. Their `when` may use `profile`, meaning the split-off model. The `model` effect's own `when` decides whether the split happens and can't use `profile`.
 - **Allowed** in slot options' `effects`, groups' `effects` and slots' `effects`. Not in upgrade options, sub-faction unit modifiers, list choice values or `listEffects`: a model that every unit of a kind always has belongs on the unit record, as a profile and a composition block.
 - Saved lists store nothing new: the split follows from the slot option, group or slot that gives it.
 - `examples/full`'s `lead-construct` (game slot options) gives one model of a Foundry unit +1 Armour, +2 Hull and the Sergeant sub-type, and is offered only to units made entirely of Foundry vehicles (see [Selectors](#selectors)).
@@ -776,7 +790,7 @@ unit.has(weapon:cannon) ? 25 : 15              a number: cost of an option
 | unit `when`/`limit.max`/cost, composition block `max`/cost | `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | upgrade `when`/`min`/`max` | the unit's, plus `profile` when the upgrade has a `profileId` |
 | option `when`/`max`/cost, sub-choice values | `option`, plus an upgrade's |
-| stat / special-rule effect `when` | `profile`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` (trait effects with `profiles`, validator ≥2.9.0, too; other trait effects and slot-tag effects: the same without `profile`) |
+| stat / special-rule effect `when` | `profile`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` (trait effects with `profiles`, validator ≥2.9.0, too; other trait effects, special-rule effects with `weapons` and slot-tag effects: the same without `profile`) |
 | special rule `grants` | `rule`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | sub-faction `when`, sub-faction group `min`/`max` | `contingent`, `root`, `main`, `list` |
 | group type `min`/`max`, list rules | `main`, `list` (count rules limited to a contingent or group also see those and `root`) |
@@ -816,6 +830,7 @@ The complete reference is `docs/specs/expression_language_spec_2026-10-17.md`; t
 - Overriding a whole shared list only to add a few options; use `addOptions` (validator 2.12.0+).
 - Overriding group records to turn a sub-faction's slots into another role; use `slotRoleChanges` (validator 2.15.0+), which reaches only the contingent that took it.
 - Adding a `when` to every parent option that takes some gear, to serve one sub-faction's "only through this list" rule; use a `lockGear` unit-modifier action (validator 2.16.0+).
+- A special-rule effect without `weapons` for a rule that belongs on the unit's weapons: it gives the rule to the models instead. Add `"weapons": { "templates": [...] }` (validator 2.17.0+).
 - An expression using a scope the field can't see, a verb the scope doesn't have, or `a-b` for subtraction.
 - Writing a rule as an expression when a typed form exists. The checker warns ("use `restrictions.exclusions`", "use a `resourceCap` list rule", …); do as it says.
 - No `defaultGroup` on a main faction, or one that isn't a root group of the game.

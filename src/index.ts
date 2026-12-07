@@ -36,6 +36,7 @@ export { withAddedOptions } from './game_data/added_options';
 export { changedSlotRoles } from './game_data/slot_role_changes';
 export { lockedGearOptions } from './game_data/gear_locks';
 export type { GearLock, LockedGearOptions } from './game_data/gear_locks';
+export { matchesWeaponFilter } from './game_data/weapon_filters';
 export type { SourceInfo, SourceOnDisk } from './game_data/source';
 export { SCHEMA_FILES, jsonSchemas } from './game_data/json_schema';
 

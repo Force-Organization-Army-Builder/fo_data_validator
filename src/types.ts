@@ -91,6 +91,8 @@ export type GearLimit = Infer<typeof S.GearLimitSchema>;
 export type GearSwap = Infer<typeof S.GearSwapSchema>;
 
 export type ProfileFilter = Infer<typeof S.ProfileFilterSchema>;
+/** Picks the weapon profiles a special-rule effect changes (validator 2.17.0) */
+export type WeaponFilter = Infer<typeof S.WeaponFilterSchema>;
 export type UnitSelector = Infer<typeof S.UnitSelectorSchema>;
 export type UnitExclusion = Infer<typeof S.UnitExclusionSchema>;
 export type SelectorRef = Infer<typeof S.SelectorRefSchema>;

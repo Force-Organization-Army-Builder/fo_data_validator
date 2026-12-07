@@ -502,6 +502,25 @@ Checks:
 - **Errors:** a `rule` or `to` id unknown where the effect is defined (the faction with its sub-faction, then the game); a `remove` or `from` id that no loaded game, faction or sub-faction defines (these only take away what a unit holds, so a game-level effect may name a faction's rule); an empty `remove` or `from`; an effect with none of the three.
 - **Warnings:** a value given to a rule that isn't `configurable`; a configurable `to` with no value and no `defaultValue`; an id listed twice; a `rule` that `remove` or `from` also names.
 
+**On the unit's weapons** (validator 2.17.0). With a `weapons` filter (a `WeaponFilter`, `{ templates? }`), the effect changes the special rules of the weapons the unit holds instead of its profiles':
+
+```json
+{ "kind": "specialRule", "weapons": { "templates": ["melee"] }, "rule": { "id": "armoured", "value": "1" } }
+```
+
+- **Which profiles.** Every profile of every weapon the unit holds as played, on any of its profiles: default gear (per model where set) and picks, less what swaps and displaced defaults take, as the gear engine counts it (§5, §6). A profile matches when its template (its own `template`, else its weapon's, §3.6) is one of `templates`; with `templates` left out every weapon profile matches. So a spear with a ranged profile and a melee one changes only on the melee profile. `matchesWeaponFilter(filter, weapon, profile)` is exported so the app matches as the checker does.
+- **What changes.** Each matching weapon profile's `specialRules`, by `remove`, `replace` and `rule` as above. The change belongs to the unit: the weapon records don't change, so the same weapon on another unit is untouched, and every model of the unit that holds the weapon shows the changed profile. The unit's profiles and its own `specialRules` don't change. Equipment weapon profiles (§4.2) aren't weapons of the unit and don't change.
+- **`when`** is checked once for the unit, in the scopes of the effect's place without `profile`.
+- **Order.** The effect keeps its step (§5.2, Order); weapon effects on the same weapons apply in that order. Nothing else in the order reads weapon rules.
+- **What reads it.** Only the display: weapon tables, exports and summaries. Rules on weapons don't count for selector `specialRules`, `grants` or `slots`, as rules on weapon records don't.
+- **Where.** Wherever a special-rule effect goes, but not inside a `model` effect (§5.6). In an option's `effects` it changes every matching weapon of the unit, not only the option's own.
+- **Saved lists** store nothing new.
+
+Checks with `weapons`:
+
+- **Errors:** `profiles` too (the effect reaches the whole unit's weapons); an empty `templates`; a `templates` id that isn't a weapon template of the game (with a hint for a unit template); `profile` in `when`. Shape: `weapons` on a special-rule effect inside a `model` effect.
+- **Warnings:** a template listed twice; a `rule` or `to` whose rule has `grants` or `slots`; no weapon in reach with a profile the filter matches. In reach, loosely so the warning is never wrong: for a unit-modifier action, the weapons the units its selector may match (by `unitIds` and `roles`, named selectors resolved, among the parent's and its sub-factions' units) could hold: their `defaultGear` and every weapon an option of their upgrades gives by `weaponRefs` or a swap's `to`, references and `addUpgrade` copies included; elsewhere, every weapon of every loaded faction and sub-faction.
+
 ### 5.5 Sub-type effects
 
 ```json
@@ -538,7 +557,7 @@ A `model` effect (validator 2.10.0) is for "one model in the unit, chosen by the
 | `profiles` | a `ProfileFilter`: the profiles the models may come from. Left out, every profile |
 | `count` | models split off, a positive whole number (default 1) |
 | `name` | shown for the split-off models. Left out, the source profile's name followed by the name of what gives the effect in brackets: "Battle Construct (Lead Construct)" |
-| `effects` | stat, special-rule, trait and sub-type effects (§5.2–§5.5), and from validator 2.14.0 unit-type effects (§5.7), without `profiles`, applied in order to the split-off models only. Their `when` may use `profile`, meaning those models |
+| `effects` | stat, special-rule, trait and sub-type effects (§5.2–§5.5), and from validator 2.14.0 unit-type effects (§5.7), without `profiles` (or a special-rule effect's `weapons`), applied in order to the split-off models only. Their `when` may use `profile`, meaning those models |
 | `when` | whether the split happens at all, in the scopes of a stat effect's `when` without `profile` |
 
 At its step in the order (§5.2, Order):
@@ -558,7 +577,7 @@ At its step in the order (§5.2, Order):
 
 **Checks:**
 
-- **Errors (shape):** a nested effect with `profiles`; a nested `model`, `slotTag`, `slot` or `allowedRoles` effect; a `count` that isn't a positive whole number; a `model` effect anywhere but the three places above.
+- **Errors (shape):** a nested effect with `profiles`; a nested special-rule effect with `weapons` (validator 2.17.0; the split-off model keeps its gear under its source profile); a nested `model`, `slotTag`, `slot` or `allowedRoles` effect; a `count` that isn't a positive whole number; a `model` effect anywhere but the three places above.
 - **Errors:** no nested effects; a blank `name`; `profile` in the `model` effect's own `when`; what the nested effects get wrong, checked as those effects are anywhere.
 - **Warnings:** `profiles` values matching no unit type or sub-type (as on every profile filter).
 

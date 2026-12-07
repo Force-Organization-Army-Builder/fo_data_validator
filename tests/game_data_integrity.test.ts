@@ -9,6 +9,7 @@ import { slotSources } from '../src/game_data/slot_sources';
 import { withAddedOptions } from '../src/game_data/added_options';
 import { changedSlotRoles } from '../src/game_data/slot_role_changes';
 import { lockedGearOptions } from '../src/game_data/gear_locks';
+import { matchesWeaponFilter } from '../src/game_data/weapon_filters';
 import type {
     FactionUpgrade,
     LockGearAction,
@@ -3466,6 +3467,160 @@ describe('gear locks', () => {
             sub(set, 'highland-heritage').unitModifiers![
                 'highland-marksmen'
             ].selector = { unitIds: ['captain'] };
+        });
+        assert.deepEqual(issues, []);
+    });
+});
+
+describe('weapon rule effects', () => {
+    const fieldArmy = (set: GameDataSet) =>
+        set.factions.find((f) => f.data.id === 'field-army')!.data;
+    const melee = { templates: ['melee'] };
+    const onMelee = {
+        kind: 'specialRule' as const,
+        weapons: melee,
+        rule: { id: 'armoured', value: '1' },
+    };
+
+    it('has a slot option giving a rule to melee weapons in the full example', async () => {
+        const [set] = await sets(path.join(examples, 'full'));
+        assert.deepEqual(
+            set.game.data.slotOptions!['sharpened-blades'].effects,
+            [onMelee]
+        );
+    });
+
+    it("matches a profile's own template, else its weapon's", async () => {
+        const [set] = await sets(path.join(examples, 'full'));
+        const { spear, knife, rifle } = fieldArmy(set).weapons;
+        const picked = (filter: { templates?: Array<string> }) =>
+            [spear, knife, rifle].flatMap((weapon) =>
+                weapon.profiles
+                    .filter((profile) =>
+                        matchesWeaponFilter(filter, weapon, profile)
+                    )
+                    .map((profile) => profile.name)
+            );
+        assert.deepEqual(picked(melee), ['Spear (Melee)', 'Knife']);
+        assert.deepEqual(picked({ templates: ['ranged'] }), [
+            'Spear (Thrown)',
+            'Rifle',
+        ]);
+        assert.deepEqual(picked({}), [
+            'Spear (Thrown)',
+            'Spear (Melee)',
+            'Knife',
+            'Rifle',
+        ]);
+    });
+
+    it('takes weapons wherever a special-rule effect goes, with remove and replace', async () => {
+        const issues = await issuesAfter((set) => {
+            const faction = fieldArmy(set);
+            const option = faction.units['squad'].upgrades!['squad-options']
+                .options['banner'] as { effects?: Array<unknown> };
+            option.effects = [...(option.effects ?? []), onMelee];
+            const group = faction.groups['gun-line'];
+            group.effects = [
+                ...(group.effects ?? []),
+                { kind: 'specialRule', weapons: {}, remove: ['armoured'] },
+            ];
+            group.slots[0].effects = [
+                {
+                    kind: 'specialRule',
+                    weapons: { templates: ['ranged', 'melee'] },
+                    replace: {
+                        from: ['armoured'],
+                        to: { id: 'armoured', value: '2' },
+                    },
+                    when: { if: 'unit.is(role:troop)', message: 'Troops' },
+                },
+            ];
+            faction.groups['armoured-spearhead'].listEffects![0].effects.push({
+                kind: 'specialRule',
+                weapons: {},
+                rule: { id: 'fearless' },
+            });
+            const value = set.game.data.choices!['stance'].values['offensive'];
+            value.effects = [...(value.effects ?? []), onMelee];
+            sub(set, 'highland-heritage').unitModifiers![
+                'highland-marksmen'
+            ].actions.push(onMelee);
+        });
+        assert.deepEqual(issues, []);
+    });
+
+    it('reports profiles, an empty or unknown template, and profile in when', async () => {
+        const issues = await issuesAfter((set) => {
+            fieldArmy(set).groups['gun-line'].effects = [
+                { ...onMelee, profiles: { anyOf: ['infantry'] } },
+                { ...onMelee, weapons: { templates: [] } },
+                { ...onMelee, weapons: { templates: ['mele', 'infantry'] } },
+                {
+                    ...onMelee,
+                    when: {
+                        if: 'profile.is(tag:sergeant)',
+                        message: 'Sergeants',
+                    },
+                },
+            ];
+        });
+        assert.deepEqual(issues, [
+            "error factions/field-army.json groups/gun-line/effects/0/profiles: a special-rule effect with weapons changes the weapons of the whole unit; profiles can't limit it",
+            'error factions/field-army.json groups/gun-line/effects/1/weapons/templates: templates is empty, so the effect changes no weapon; list weapon templates, or leave templates out for every weapon',
+            "error factions/field-army.json groups/gun-line/effects/2/weapons/templates: unknown weapon template 'mele' (did you mean 'melee'?)",
+            "error factions/field-army.json groups/gun-line/effects/2/weapons/templates: 'infantry' is a unit template, not a weapon template; use one of ranged, melee",
+            "error factions/field-army.json groups/gun-line/effects/3/when: 'profile' isn't available here (allowed: contingent, group, list, main, root, slot, unit)",
+        ]);
+    });
+
+    it('warns about a repeated template, a rule that grants, and weapons out of reach', async () => {
+        const issues = await issuesAfter((set) => {
+            fieldArmy(set).groups['gun-line'].effects = [
+                { ...onMelee, weapons: { templates: ['melee', 'melee'] } },
+                {
+                    kind: 'specialRule',
+                    weapons: melee,
+                    rule: { id: 'quartermaster' },
+                    replace: {
+                        from: ['armoured'],
+                        to: { id: 'quartermaster', value: '3' },
+                    },
+                },
+            ];
+            set.game.data.stats.weapon['artillery'] = {
+                ...structuredClone(set.game.data.stats.weapon['ranged']),
+                id: 'artillery',
+            };
+            fieldArmy(set).groups['garrison'].effects = [
+                { ...onMelee, weapons: { templates: ['artillery'] } },
+            ];
+            // the walker holds only a cannon, and no upgrade gives it more
+            sub(set, 'highland-heritage').unitModifiers!['walker-blades'] = {
+                id: 'walker-blades',
+                name: 'Walker Blades',
+                selector: { unitIds: ['walker'] },
+                actions: [onMelee],
+            };
+        });
+        assert.deepEqual(issues, [
+            "warning factions/field-army.json groups/garrison/effects/0/weapons: no loaded faction has a weapon profile with template 'artillery', so the effect changes nothing",
+            "warning factions/field-army.json groups/gun-line/effects/0/weapons/templates: template 'melee' is listed more than once",
+            "warning factions/field-army.json groups/gun-line/effects/1: 'quartermaster' has grants, but rules on weapons don't grant resources or slots; only rules the unit and its profiles hold do",
+            "warning factions/field-army.json groups/gun-line/effects/1/replace/to: 'quartermaster' has grants, but rules on weapons don't grant resources or slots; only rules the unit and its profiles hold do",
+            "warning sub-factions/highland-heritage.json unitModifiers/walker-blades/actions/0/weapons: no unit this modifier may select has a weapon profile with template 'melee', so the effect changes nothing",
+        ]);
+    });
+
+    it("reaches weapons through a unit's references to shared lists", async () => {
+        const issues = await issuesAfter((set) => {
+            // the sapper team holds a rifle, and its sidearms give knives and axes
+            sub(set, 'highland-heritage').unitModifiers!['sapper-blades'] = {
+                id: 'sapper-blades',
+                name: 'Sapper Blades',
+                selector: { unitIds: ['sapper-team'] },
+                actions: [onMelee],
+            };
         });
         assert.deepEqual(issues, []);
     });
