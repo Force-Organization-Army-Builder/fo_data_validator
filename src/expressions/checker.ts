@@ -95,6 +95,13 @@ export type ExpressionVocabulary = {
     traits?: ReadonlyArray<string>;
     /** the game's `traits` in `tagId` form (ids and names), when it defines any; a `trait:` reference matching none is a warning */
     definedTraits?: ReadonlyArray<string>;
+    /** faction upgrades, those of the faction's sub-factions included, for `upgrade:` references (validator 2.18.0) */
+    upgrades?: ReadonlyArray<string>;
+    /**
+     * units' own upgrades, for `upgrade:` references too: those of the unit
+     * the expression sits in, or of any unit when that isn't known
+     */
+    unitUpgrades?: ReadonlyArray<string>;
     /** resource id → where it's spent */
     resources: Record<string, 'list' | 'unit' | 'contingent'>;
     /** list choice id → its value ids */
@@ -132,7 +139,9 @@ export type ReferenceKind =
     | 'groupType'
     | 'slotTag'
     | 'faction'
-    | 'subfaction';
+    | 'subfaction'
+    /** a unit's upgrade or a faction upgrade, by the picks made in it (validator 2.18.0) */
+    | 'upgrade';
 
 export type ResolvedReference = { kind: ReferenceKind; id: string };
 
@@ -169,6 +178,7 @@ const REFERENCE_KINDS = [
     'group',
     'faction',
     'subfaction',
+    'upgrade',
 ];
 /** verbs whose results are never negative, for the always-true lint */
 const NON_NEGATIVE = ['count', 'sum', 'limit', 'models', 'picks'];
@@ -201,7 +211,7 @@ const VERBS: Record<string, ReadonlyArray<BuiltInScope>> = {
     sum: ['unit', 'group', 'contingent', 'root', 'main', 'list'],
     limit: ['list', 'unit'],
     models: ['unit'],
-    picks: ['option'],
+    picks: ['option', 'unit', 'profile'],
     choice: ['option'],
     value: ['rule'],
 };
@@ -438,8 +448,9 @@ class Checker {
                 return this.sum(node, scope);
             case 'limit':
                 return this.limit(node, scope);
-            case 'models':
             case 'picks':
+                return this.picks(node, scope);
+            case 'models':
             case 'value':
                 return this.arity(node, 0) ? NUMBER : undefined;
             case 'choice':
@@ -647,6 +658,44 @@ class Checker {
     }
 
     /*
+     * `option.picks()` counts the option's own picks; on `unit` and `profile`
+     * (validator 2.18.0) it counts those matching one or two upgrades.
+     */
+    private picks(node: Call, scope: BuiltInScope) {
+        const call = `${node.scope?.name}.picks()`;
+        if (scope === 'option') {
+            if (!node.args.length) return NUMBER;
+            this.report(
+                'error',
+                `${call} takes no arguments: it counts this option's own picks; to count an upgrade's picks use unit.picks(upgrade:…) or profile.picks(upgrade:…)`,
+                node
+            );
+            return undefined;
+        }
+        if (!node.args.length || node.args.length > 2) {
+            this.report(
+                'error',
+                `${call} takes one or two upgrades, e.g. ${node.scope?.name}.picks(upgrade:x)${node.args.length ? '' : "; option.picks() counts an option's own picks"}`,
+                node
+            );
+            return undefined;
+        }
+
+        const known = node.args.map((arg) =>
+            this.reference(node, arg, ['upgrade'], scope)
+        );
+        if (known.includes(false)) return undefined;
+        const [first, second] = node.args as Array<Reference>;
+        if (second && first.id === second.id)
+            this.report(
+                'warning',
+                `'upgrade:${second.id}' is given twice; the second changes nothing`,
+                second
+            );
+        return NUMBER;
+    }
+
+    /*
      * Checks a reference argument: its kind is allowed for the call and its id
      * exists, looked up against the scope it's asked about (spec §9.2).
      */
@@ -694,7 +743,7 @@ class Checker {
         if (!kinds.includes(kind)) {
             this.report(
                 'error',
-                `${call} doesn't take '${arg.kind}:' (expected ${allowed})`,
+                `${call} doesn't take '${arg.kind}:' (expected ${allowed})${kind === 'upgrade' ? '; only unit.picks() and profile.picks() do' : ''}`,
                 arg.kindSpan
             );
             return false;
@@ -803,6 +852,17 @@ class Checker {
                     'subfaction',
                     this.known(arg, 'sub-faction', arg.id, v.subFactions)
                 );
+            case 'upgrade': {
+                const ids = [...(v.upgrades ?? []), ...(v.unitUpgrades ?? [])];
+                const ok = ids.includes(arg.id);
+                if (!ok)
+                    this.report(
+                        'error',
+                        `unknown upgrade '${arg.id}'${didYouMean(arg.id, ids)}; name a faction upgrade, or an upgrade of the unit`,
+                        arg
+                    );
+                return this.resolved(arg, 'upgrade', ok);
+            }
         }
         return false;
     }

@@ -803,8 +803,8 @@ unit.has(weapon:cannon) ? 25 : 15              a number: cost of an option
 | --- | --- |
 | `rule` | `value()` |
 | `option` | `picks()`, `choice(sub-choice)` |
-| `profile` | `count(gear)`, `has(gear)`, `is(type:, tag: or trait:)` |
-| `unit` | `count(gear)`, `has(gear)`, `is(unit:/role:/type:/tag:/trait:/@sel)`, `sum(resource)`, `limit(unit resource)`, `models()` |
+| `profile` | `count(gear)`, `has(gear)`, `picks(upgrade:[, upgrade:])` (validator ≥2.18.0), `is(type:, tag: or trait:)` |
+| `unit` | `count(gear)`, `has(gear)`, `picks(upgrade:[, upgrade:])` (validator ≥2.18.0), `is(unit:/role:/type:/tag:/trait:/@sel)`, `sum(resource)`, `limit(unit resource)`, `models()` |
 | `slot` | `is(tag: or role:)` |
 | `group`, `root` | `count(unit ref or gear)`, `has(...)`, `is(type: or group:)`, `sum(resource[, unit ref])` |
 | `contingent`, `main` | `count(unit ref, gear or group:)`, `has(...)`, `is(faction: or subfaction:)`, `sum(resource[, unit ref])` |
@@ -812,7 +812,25 @@ unit.has(weapon:cannon) ? 25 : 15              a number: cost of an option
 
 Global: `choice(name)` (a list choice; compare with its value bare: `choice(stance) == defensive`), `floor(x)`, `ceil(x)`, `min(a, b, …)`, `max(a, b, …)`.
 
-**References** are arguments only, `kind:id` with no spaces: `unit:`, `role:`, `type:` (a unit type, or a group type on `group`/`root`), `tag:` (lowercase-hyphen form of a free-text tag; a slot tag on `slot`), `trait:` (lowercase-hyphen form of a unit trait, including traits effects give; an unknown one is a warning), `weapon:`, `equipment:`, `group:` (a group type or group; the game's word works too), `faction:`, `subfaction:`; and `@id` for a named selector. `unit.count(role:troop)` is not allowed (on a unit `count`/`has` only count gear; use `unit.is(role:troop)`).
+**References** are arguments only, `kind:id` with no spaces: `unit:`, `role:`, `type:` (a unit type, or a group type on `group`/`root`), `tag:` (lowercase-hyphen form of a free-text tag; a slot tag on `slot`), `trait:` (lowercase-hyphen form of a unit trait, including traits effects give; an unknown one is a warning), `weapon:`, `equipment:`, `group:` (a group type or group; the game's word works too), `faction:`, `subfaction:`, `upgrade:` (an upgrade or shared list, only in `picks`); and `@id` for a named selector. `unit.count(role:troop)` is not allowed (on a unit `count`/`has` only count gear; use `unit.is(role:troop)`).
+
+**Held or chosen: `count` and `picks`.** `count` / `has` read the gear a unit or profile **holds now** (default gear, plus picks, minus swaps). `unit.picks(upgrade:<id>)` and `profile.picks(upgrade:<id>)` (validator ≥2.18.0) count what the player **chose**, and never look at gear. Use `picks` for "any model whose rifle has been exchanged for an item from the sidearms list may take a shield":
+
+```json
+"when": {
+    "if": "max(1, option.picks()) <= profile.picks(upgrade:sidearms)",
+    "message": "One for each trooper who exchanged their rifle for a sidearm"
+}
+```
+
+- **Why not `count`:** a sub-faction may swap the picked item for another later, or add its own items to the list. `profile.count(weapon:axe)` misses both, and you can't name a sub-faction's weapon in the parent. `picks` counts them all.
+- **What `upgrade:` names** is what `lockGear`'s `except` names: an upgrade of the unit with that id, an `addUpgrade` copy of that faction upgrade, or options reached through a reference to that shared list (a sub-faction's `addOptions` included). An option the upgrade has itself counts as the upgrade's, not the list's, when both have the id.
+- **What counts:** the amounts of non-default picks. On `unit`, in every upgrade; on `profile`, only in upgrades with that `profileId`. A `mirrorOf` upgrade counts on its own profile, under its own id and the lists it references, not under its source's id.
+- **Two upgrades narrow the count** to picks matching both, in either order: `profile.picks(upgrade:rifle-slot, upgrade:sidearms)` counts items of the list taken in the `rifle-slot` upgrade only, for a model that may take from the list in two slots.
+- **`max(1, option.picks())`** makes the first pick need one exchange, and each further one another. With `option.picks()` alone the first would always be allowed.
+- **Ids:** inside a unit, a faction upgrade or an upgrade of that unit; a shared list's option may name any unit's upgrade, but has no `profile`, so it uses `unit.picks(…)`.
+
+See `trooper-shield` on the squad in `examples/full/factions/field-army.json`.
 
 **Evaluation:** live as the list changes; a candidate is evaluated as if placed; a false `when` disables what isn't picked and raises an alert for what is; non-integer `min`/`max` round down; costs must be ≥ 0; errors (division by zero, negative cost) count the rule as not met instead of crashing.
 
@@ -831,6 +849,8 @@ The complete reference is `docs/specs/expression_language_spec_2026-10-17.md`; t
 - Overriding group records to turn a sub-faction's slots into another role; use `slotRoleChanges` (validator 2.15.0+), which reaches only the contingent that took it.
 - Adding a `when` to every parent option that takes some gear, to serve one sub-faction's "only through this list" rule; use a `lockGear` unit-modifier action (validator 2.16.0+).
 - A special-rule effect without `weapons` for a rule that belongs on the unit's weapons: it gives the rule to the models instead. Add `"weapons": { "templates": [...] }` (validator 2.17.0+).
+- `count` or `has` on a list's items for a rule about what was exchanged or chosen: a later swap or a sub-faction's addition to the list breaks it. Use `unit.picks(upgrade:…)` / `profile.picks(upgrade:…)` (validator 2.18.0+).
+- An option's `when` of `option.picks() <= profile.picks(…)`: the option isn't taken yet, so 0 always passes. Write `max(1, option.picks()) <= …`.
 - An expression using a scope the field can't see, a verb the scope doesn't have, or `a-b` for subtraction.
 - Writing a rule as an expression when a typed form exists. The checker warns ("use `restrictions.exclusions`", "use a `resourceCap` list rule", …); do as it says.
 - No `defaultGroup` on a main faction, or one that isn't a root group of the game.

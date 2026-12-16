@@ -1,5 +1,26 @@
 # Changelog
 
+## 2.18.0
+
+- **Counting an upgrade's picks.** Expressions can count what was picked, not only the gear held, for rules such as "any model whose rifle has been exchanged for an item from the sidearms list may take a shield": `"if": "max(1, option.picks()) <= profile.picks(upgrade:sidearms)"`. Before, a condition could only count gear: a later swap of the picked item broke it, and a faction couldn't name the items its sub-factions add to a list.
+    - **`unit.picks(upgrade:<id>)`** and **`profile.picks(upgrade:<id>)`** return the amounts of the non-default picks that match: in every upgrade of the unit, or only in those whose `profileId` is that profile. `option.picks()` stays as it is, without arguments.
+    - **`upgrade:`** is a new reference kind, only for `picks`. It names what a `lockGear` action's `except` names: an upgrade of the unit with that id, an `addUpgrade` copy of the faction upgrade with that id, or options reached through a reference whose `target` is that id, a sub-faction's `addOptions` included. An upgrade's own option that hides a shared one of the same id counts as the upgrade's, not the list's.
+    - **A second `upgrade:`** narrows the count to picks matching both, in either order: `profile.picks(upgrade:rifle-slot, upgrade:sidearms)`.
+    - **Picks, never gear:** `count` / `has` read what is held now, `picks` what was chosen.
+    - **Mirrors:** a `mirrorOf` upgrade counts with the picks its source leaves it, on its own profile, under its own id and the lists it references. It doesn't count under its source's id, unlike a gear lock's `except`.
+    - **Checks (errors):** an id that is no faction upgrade of the parent or its sub-factions and no upgrade of the unit the expression sits in (with a hint; where it sits in no one unit, such as a shared list's option, any unit's upgrade is accepted); `upgrade:` on any other verb; `unit.picks()` or `profile.picks()` with no upgrade or more than two; `option.picks(…)` with arguments; any other reference in `picks`.
+    - **Checks (warnings):** the same upgrade given twice; a comparison that is always true or false, as for the other counts.
+- **`countPicks(upgrades, factionUpgrades, selections, refs, { profileId, copiedFrom })`** is exported: the count itself, for a unit's upgrades as played, the resolved faction upgrades, its picks and the upgrade ids asked about. It shares its reading of upgrades and references with `lockedGearOptions`. Never mutates the inputs. The `UpgradePicks` type is exported too.
+- **Types:** `ScopeView.picks` is now `picks?(...refs: ResolvedReference[]): number`; an existing `picks: () => …` still fits. `ReferenceKind` gains `upgrade`. `ExpressionVocabulary` gains the optional `upgrades` and `unitUpgrades`, which `buildVocabulary` fills.
+- `examples/full`: the squad gains `trooper-shield`, a shield for each trooper who exchanged a rifle for a sidearm. The source now declares `"minValidatorVersion": "2.18.0"`. The authoring guide (§7, common mistakes), the expression spec (§9.1, new §9.4, §10.1), the README and `docs/proposals/count-upgrade-picks.md` say so.
+- **For the app:**
+    - In `listContext`, give the `unit` view `picks: (...refs) => countPicks(unit.upgrades ?? {}, faction.upgrades, selections, refs.map(({ id }) => id), { copiedFrom })`, and the `profile` view the same with `profileId: profile.id`. Use the selections the gear is counted from (`withMirrors`), so mirrors hold what their sources leave them, and the resolved faction upgrades (`withAddedOptions` applied). `copiedFrom` is the one given to `lockedGearOptions`. The `option` view doesn't change.
+    - Until a view has `picks`, `unit.picks(…)` is an evaluation error, so its condition counts as not met.
+    - Give `buildVocabulary` every sub-faction of the game, taken or not: a faction's expression may name an upgrade of a sub-faction the list didn't take. Callers that pass an empty list (the fallbacks in `conditions.ts` and `budgets.ts`) would reject such an expression and count its condition as not met.
+    - Where a vocabulary is built for one unit's fields in the Data Editor, set `unitUpgrades` to that unit's upgrade ids, as the checker does; otherwise another unit's upgrade is accepted while typing and reported by the checker.
+    - The expression docs page: the `unit` and `profile` functions, the `upgrade:` reference kind, and held versus chosen.
+- `schemaVersion` stays 1 and `expressionVersion` stays 1; the change is additive. Data using `unit.picks(…)` or `profile.picks(…)` should set `"minValidatorVersion": "2.18.0"` in its manifest, and needs an app that supports it.
+
 ## 2.17.0
 
 - **Rules on a unit's weapons.** A special-rule effect may take a `weapons` filter, `{ "templates"?: [...] }`, for rules such as "every model in the unit gains Armoured (1) on its melee weapons": `{ "kind": "specialRule", "weapons": { "templates": ["melee"] }, "rule": { "id": "armoured", "value": "1" } }`. Before, every effect changed only the unit's profiles, so such a rule could only be written in an option's text.

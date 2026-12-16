@@ -23,7 +23,12 @@ export type ScopeView = {
     sum?(resource: string, ref?: ResolvedReference): number;
     limit?(resource: string): number;
     models?(): number;
-    picks?(): number;
+    /**
+     * `option`: how often the option has been taken, with no `refs`. `unit`
+     * and `profile` (validator 2.18.0): the non-default picks matching every
+     * one of `refs`, one or two `upgrade` references (see `countPicks`)
+     */
+    picks?(...refs: Array<ResolvedReference>): number;
     /** a configurable rule's value (its default when the unit gives none) */
     value?(): number;
     /** the option's sub-choice value */
@@ -168,7 +173,9 @@ class Evaluator {
             case 'models':
                 return view.models ? view.models() : missing();
             case 'picks':
-                return view.picks ? view.picks() : missing();
+                return view.picks
+                    ? view.picks(...node.args.map((_, i) => ref(i)))
+                    : missing();
             case 'value':
                 return view.value ? view.value() : missing();
             case 'choice':

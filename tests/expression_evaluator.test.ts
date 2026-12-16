@@ -35,6 +35,8 @@ const vocabulary: ExpressionVocabulary = {
     slotTags: ['prime'],
     tags: ['Sergeant'],
     traits: ['Field Army'],
+    upgrades: ['sidearms'],
+    unitUpgrades: ['rifle-slot'],
     resources: { points: 'list', slots: 'unit' },
     choices: { stance: ['offensive', 'defensive'] },
     subChoices: { mount: ['front', 'turret'] },
@@ -354,6 +356,57 @@ describe('evaluator: spec examples', () => {
         assert.equal(
             run('option.picks() <= 2', context(list, { picks: 3 }), 'boolean'),
             false
+        );
+    });
+
+    it("passes picks the upgrades it's asked about", () => {
+        const asked: Array<Array<ResolvedReference>> = [];
+        const view: ScopeView = {
+            // what is held now: the picked items were swapped away
+            count: () => 0,
+            picks: (...refs) => {
+                asked.push(refs);
+                return 2;
+            },
+        };
+        const ctx: EvaluationContext = {
+            scope: (scope) =>
+                scope === 'option'
+                    ? { picks: () => 2 }
+                    : scope === 'unit' || scope === 'profile'
+                      ? view
+                      : undefined,
+            choice: () => undefined,
+        };
+        assert.equal(
+            run(
+                'max(1, option.picks()) <= profile.picks(upgrade:sidearms)',
+                ctx,
+                'boolean'
+            ),
+            true
+        );
+        assert.equal(
+            run('unit.picks(upgrade:rifle-slot, upgrade:sidearms)', ctx),
+            2
+        );
+        assert.equal(run('unit.count(weapon:axe)', ctx), 0);
+        assert.deepEqual(asked, [
+            [{ kind: 'upgrade', id: 'sidearms' }],
+            [
+                { kind: 'upgrade', id: 'rifle-slot' },
+                { kind: 'upgrade', id: 'sidearms' },
+            ],
+        ]);
+        // a view that can't answer: not met, with the reason
+        const unanswered = evaluateCondition(
+            compile('unit.picks(upgrade:sidearms) > 0', 'boolean'),
+            { scope: () => ({}), choice: () => undefined }
+        );
+        assert.equal(unanswered.met, false);
+        assert.match(
+            (!unanswered.met && unanswered.error?.message) || '',
+            /unit\.picks\(\) isn't available here/
         );
     });
 

@@ -172,6 +172,25 @@
                         "sidearms": { "id": "sidearms", "target": "sidearms" }
                     }
                 },
+                "trooper-shield": {
+                    "id": "trooper-shield",
+                    "name": "Trooper shield",
+                    "description": "Any trooper whose rifle has been exchanged for an item from the Sidearms list may take a shield.",
+                    "profileId": "trooper",
+                    "perModel": { "type": "one-in-x", "everyX": 5, "count": 2 },
+                    "options": {
+                        "shield": {
+                            "id": "shield",
+                            "name": "Shield",
+                            "cost": { "points": 2 },
+                            "equipmentRefs": ["shield"],
+                            "when": {
+                                "if": "max(1, option.picks()) <= profile.picks(upgrade:sidearms)",
+                                "message": "One for each trooper who exchanged their rifle for a sidearm"
+                            }
+                        }
+                    }
+                },
                 "squad-options": {
                     "id": "squad-options",
                     "name": "Squad options",
@@ -794,6 +813,11 @@
                     }
                 ]
             }
+        },
+        "shield": {
+            "id": "shield",
+            "name": "Shield",
+            "text": "+1 Save against ranged attacks."
         },
         "rations": {
             "id": "rations",

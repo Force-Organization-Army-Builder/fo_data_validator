@@ -1,11 +1,12 @@
 import { swapFromRefs } from './schema';
-import type {
-    FactionUpgrade,
-    GearRef,
-    LockGearAction,
-    Option,
-    Upgrade,
-} from '../types';
+import {
+    expandOptions,
+    ownSource,
+    type CopiedFrom,
+    type Expanded,
+    type SharedUpgrades,
+} from './upgrade_options';
+import type { GearRef, LockGearAction, Option, Upgrade } from '../types';
 
 /*
  * A sub-faction's `lockGear` unit-modifier actions (validator 2.16.0, data
@@ -20,28 +21,7 @@ export type GearLock = Pick<LockGearAction, 'gear' | 'except'>;
 /** upgrade id → option id → the locked gear a pick of that option would take */
 export type LockedGearOptions = Record<string, Record<string, Array<GearRef>>>;
 
-type Expanded = Map<string, { option: Option; via?: string }>;
-
 const gearKey = (ref: GearRef) => `${ref.kind}:${ref.id}`;
-
-/* the upgrade's options, references pulled in: its own win, then the shared upgrade referenced first */
-function expandOptions(
-    upgrade: Upgrade,
-    factionUpgrades: Readonly<Record<string, Pick<FactionUpgrade, 'options'>>>
-): Expanded {
-    const options: Expanded = new Map();
-    for (const entry of Object.values(upgrade.options))
-        if (!('target' in entry)) options.set(entry.id, { option: entry });
-    for (const entry of Object.values(upgrade.options)) {
-        if (!('target' in entry)) continue;
-        for (const option of Object.values(
-            factionUpgrades[entry.target]?.options ?? {}
-        ))
-            if (!options.has(option.id))
-                options.set(option.id, { option, via: entry.target });
-    }
-    return options;
-}
 
 /* the gear a pick of the option gives: its refs and its swaps' `to` */
 function gives(option: Option | undefined): Map<string, GearRef> {
@@ -76,11 +56,9 @@ function gives(option: Option | undefined): Map<string, GearRef> {
  */
 export function lockedGearOptions(
     upgrades: Readonly<Record<string, Upgrade>>,
-    factionUpgrades: Readonly<Record<string, Pick<FactionUpgrade, 'options'>>>,
+    factionUpgrades: SharedUpgrades,
     locks: ReadonlyArray<GearLock>,
-    {
-        copiedFrom = (upgrade) => upgrade.id,
-    }: { copiedFrom?: (upgrade: Upgrade) => string | undefined } = {}
+    { copiedFrom = ownSource }: { copiedFrom?: CopiedFrom } = {}
 ): LockedGearOptions {
     const result: LockedGearOptions = {};
     if (!locks.length) return result;

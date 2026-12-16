@@ -188,6 +188,7 @@ A game's `terms` map gives built-in scopes a `word` (`"group": { "word": "format
 | `group:` (or the game's word) | a group type or a specific group record | game `groupTypes`, game and faction `groups` |
 | `faction:` | a faction | data sources in use |
 | `subfaction:` | a sub-faction | data sources in use |
+| `upgrade:` | the picks made in an upgrade or from a shared list (§9.4, validator 2.18.0); only in `picks` | faction `upgrades` (sub-factions' included), unit `upgrades` |
 | `@id` | a named selector | faction (with its sub-faction), then game |
 
 Group type ids and group ids must not collide within a game, since `group:` matches either.
@@ -206,6 +207,18 @@ Unknown ids get "did you mean". Tags are free text in unit data (`Sergeant`, `He
 ### 9.3 Named selectors
 
 `@id` refers to a `NamedSelector` (`match` is a `UnitSelector`). Resolution: the faction's own selectors (with its sub-faction's merged in), then the game's. Selectors are allowed wherever a unit-matching reference is.
+
+### 9.4 Upgrades
+
+`upgrade:<id>` (validator 2.18.0) names picks by the upgrade they were made in, as a `lockGear` action's `except` does (data schema spec §4.5). A pick matches when:
+
+- it is made in the unit's upgrade with that id;
+- it is made in a sub-faction's `addUpgrade` copy of the faction upgrade with that id; or
+- its option is reached through an UpgradeReference whose `target` is that id: a shared list, the options a sub-faction adds to it (`addOptions`) included.
+
+An upgrade's own option hides a shared one of the same id, so picking it is a pick of the upgrade and not of the list. Between two shared lists, the one referenced first supplies the option. A `mirrorOf` upgrade is an upgrade of its own here: it matches its own id and the lists it references, not its source's id (unlike a gear lock's `except`, which a mirror follows its source for).
+
+**Known ids** are the faction upgrades of the parent and of every one of its sub-factions, and the upgrades of the unit the expression sits in. Where it sits in no one unit (a shared list's option, a slot, a group, slot option or unit-modifier effect), an upgrade of any unit of the faction or its sub-factions is accepted. Anything else is an error with a hint. A valid id the unit doesn't offer counts 0.
 
 ## 10. Functions
 
@@ -227,8 +240,13 @@ Unknown ids get "did you mean". Tags are free text in unit data (`Sergeant`, `He
 | | `unit` | unit resource | number | the unit's capacity (e.g. equipment slots, from the resource's `capacityStat`) |
 | `models()` | `unit` | none | number | models in the unit, including additional models (with composition blocks: every copy of every block) |
 | `picks()` | `option` | none | number | times the option has been taken |
+| `picks(ref[, ref])` (validator 2.18.0) | `unit`, `profile` | one or two `upgrade:` refs | number | amounts of the non-default picks that match (§9.4), with two refs both of them, in either order. `unit`: in all of the unit's upgrades; `profile`: only in those whose `profileId` is that profile. 0 when there are none |
 | `value()` | `rule` | none | number | the rule's value on the unit, or its `defaultValue`; an error (the grant counts as 0) when it has neither or it isn't a number |
 | `choice(name)` | `option` | sub-choice id | `enum` | the option's sub-choice value (e.g. `option.choice(facing) == turret`) |
+
+**Held or chosen.** `count` and `has` read the gear **held now**: default gear, plus picks, minus swaps. `picks` reads what was **chosen**, never gear: a later swap of the picked item doesn't change it, and an item that came from elsewhere doesn't count. For "any model whose rifle has been exchanged for an item from the sidearms list may take a shield", the shield's `when` is `max(1, option.picks()) <= profile.picks(upgrade:sidearms)`; the `max(1, …)` makes the first shield need an exchange too. Where a model may take from one list in two slots, `profile.picks(upgrade:rifle-slot, upgrade:sidearms)` counts only the picks made in the unit's `rifle-slot` upgrade.
+
+The package's `countPicks(upgrades, factionUpgrades, selections, refs, { profileId, copiedFrom })` does this count, for an app's scope views to call. A mirror is counted with the picks its source leaves it, on its own profile.
 
 ### 10.2 Global functions
 
@@ -310,5 +328,5 @@ The language has a whole-number version, `EXPRESSION_VERSION` in `src/game_data/
 ## 16. Resolved questions
 
 - **`count` on `unit` with a unit reference:** not allowed; test the unit itself with `unit.is(…)`, so there's one way to write it. `unit.count(weapon:…)` / `unit.has(weapon:…)` for gear are unaffected.
-- **`sum` over sub-choices or per-option values:** deferred until a real rule needs it; `option.picks()` and `option.choice(…)` cover today's cases.
+- **`sum` over sub-choices or per-option values:** deferred until a real rule needs it; `option.picks()` and `option.choice(…)` cover today's cases. Counting an upgrade's picks came with validator 2.18.0 (`unit.picks(…)`, `profile.picks(…)`, §9.4).
 - **Constant and always-true expressions:** lint warnings (§13). Detecting "always true" is best-effort (e.g. comparing a count with a negative number), not a proof.
