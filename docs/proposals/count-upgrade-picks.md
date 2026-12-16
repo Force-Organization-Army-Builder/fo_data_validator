@@ -1,6 +1,6 @@
 # Proposal: expressions that count an upgrade's picks
 
-Status: **proposed** for validator 2.18.0. Written against validator 2.17.0 and the Force Org app as of 2026-12-16.
+Status: **Option A implemented in validator 2.18.0** (see `CHANGELOG.md`, the authoring guide §7 and the expression spec §9.4, §10.1). The app side is still to do. Written against validator 2.17.0 and the Force Org app as of 2026-12-16.
 
 A data source has rules of the shape "any model in this unit **whose rifle has been exchanged for an item from list L** may exchange its pistol for a shield". An expression can only see the gear a unit holds now (`profile.count(weapon:x)`), not what the player picked, so the condition can't be written exactly. This proposal extends the existing verb `picks` (Option A): `unit.picks(upgrade:<id>)` and `profile.picks(upgrade:<id>)` count the non-default picks made in an upgrade or from a shared list. It sets out what an `upgrade:` reference means, what is counted, the checks and the app impact. The examples use `examples/full` vocabulary (the Field Army's `squad`, its rifles and its `sidearms` list). The motivating rule is described generically.
 
@@ -49,7 +49,7 @@ A data source has rules of the shape "any model in this unit **whose rifle has b
             "equipmentRefs": ["shield"],
             "when": {
                 "if": "max(1, option.picks()) <= profile.picks(upgrade:sidearms)",
-                "message": "Only for troopers who exchanged their rifle for a sidearm"
+                "message": "One for each trooper who exchanged their rifle for a sidearm"
             }
         }
     }
@@ -83,7 +83,7 @@ An option the referencing upgrade has itself hides a shared one of the same id, 
 
 **Cons.**
 
-- A ninth kind of reference, accepted by one verb only.
+- One more kind of reference, accepted by one verb only.
 - It needs the app to answer a new question for `unit` and `profile`.
 
 ### Option B: marker gear

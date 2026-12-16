@@ -1609,8 +1609,17 @@ class Validator {
             this.report(path, `unknown ${ref.kind} '${ref.id}'`);
     }
 
-    private unit(unit: Unit, scope: Scope) {
+    private unit(unit: Unit, records: Scope) {
         const path = `units/${unit.id}`;
+        // an `upgrade:` reference in a unit names the unit's own upgrades
+        // (validator 2.18.0), not another unit's
+        const scope: Scope = {
+            ...records,
+            vocabulary: {
+                ...records.vocabulary,
+                unitUpgrades: keys(unit.upgrades),
+            },
+        };
         const { game } = scope;
         this.known(path, 'role', unit.role, keys(game.roles));
         this.known(path, 'unit type', unit.type, keys(game.unitTypes));

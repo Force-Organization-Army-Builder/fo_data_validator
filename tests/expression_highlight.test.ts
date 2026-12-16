@@ -37,6 +37,17 @@ describe('highlight', () => {
         ]);
     });
 
+    it('colours upgrade references like any other', () => {
+        assert.deepEqual(runs('unit.picks(upgrade:rifle-slot)'), [
+            ['unit', 'name'],
+            ['.', 'operator'],
+            ['picks', 'name'],
+            ['(', 'operator'],
+            ['upgrade:rifle-slot', 'reference'],
+            [')', 'operator'],
+        ]);
+    });
+
     it('gives back the source when the runs are joined', () => {
         const source = 'rule.value() - 1  +  list.units()';
         assert.equal(

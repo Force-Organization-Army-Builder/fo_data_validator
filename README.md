@@ -197,6 +197,8 @@ Data that uses a `lockGear` unit-modifier action needs validator **2.16.0** or l
 
 Data that uses `weapons` on a special-rule effect needs validator **2.17.0** or later, and an app that supports it.
 
+Data whose expressions use `unit.picks(upgrade:…)` or `profile.picks(upgrade:…)` needs validator **2.18.0** or later, and an app that supports it.
+
 Data that declares `minValidatorVersion` needs validator **1.14.0** or later. From 1.14.0 every id, record key and `@selector` reference must be lowercase kebab-case.
 
 ## Releasing

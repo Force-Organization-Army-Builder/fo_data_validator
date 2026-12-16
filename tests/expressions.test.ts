@@ -31,6 +31,8 @@ const vocabulary: ExpressionVocabulary = {
     slotTags: ['prime'],
     tags: ['Sergeant'],
     traits: ['Field Army', 'Veteran Corps'],
+    upgrades: ['sidearms', 'heavy-weapons'],
+    unitUpgrades: ['rifle-slot', 'knife-slot'],
     resources: { points: 'list', slots: 'unit' },
     choices: { stance: ['offensive', 'defensive'] },
     subChoices: { mount: ['front', 'rear', 'turret'] },
@@ -259,6 +261,38 @@ describe('checker: spec examples', () => {
         ok('main.sum(points) > 500', field(FIELD_SCOPES.list, 'boolean'));
     });
 
+    it("counts an upgrade's picks on a unit or profile", () => {
+        const profileOption = field(
+            ['profile', ...FIELD_SCOPES.option],
+            'boolean',
+            'option-when'
+        );
+        ok('unit.picks(upgrade:sidearms) >= 1', unitWhen);
+        ok('unit.picks(upgrade:rifle-slot) >= 1', unitWhen);
+        ok(
+            'max(1, option.picks()) <= profile.picks(upgrade:sidearms)',
+            profileOption
+        );
+        ok(
+            'profile.picks(upgrade:rifle-slot, upgrade:sidearms) > 0',
+            profileOption
+        );
+        ok(
+            'profile.picks(upgrade:sidearms, upgrade:rifle-slot) > 0',
+            profileOption
+        );
+        assert.deepEqual(
+            check('unit.picks(upgrade:sidearms) * 2', unitMax).type,
+            { kind: 'number' }
+        );
+
+        const { compiled } = check('unit.picks(upgrade:sidearms) >= 1');
+        assert.deepEqual(
+            [...compiled!.references.values()],
+            [{ kind: 'upgrade', id: 'sidearms' }]
+        );
+    });
+
     it('matches traits on units and profiles', () => {
         ok('unit.is(trait:field-army)', unitWhen);
         ok(
@@ -401,6 +435,84 @@ describe('checker: errors', () => {
             errors('main.is(type:core)')[0],
             /main.is\(\) doesn't take 'type:'/
         );
+    });
+
+    it('checks upgrade: references', () => {
+        assert.deepEqual(errors('unit.picks(upgrade:sidearm) > 0'), [
+            "unknown upgrade 'sidearm' (did you mean 'sidearms'?); name a faction upgrade, or an upgrade of the unit",
+        ]);
+        assert.deepEqual(errors('unit.picks(upgrade:rifle-slt) > 0'), [
+            "unknown upgrade 'rifle-slt' (did you mean 'rifle-slot'?); name a faction upgrade, or an upgrade of the unit",
+        ]);
+        // a vocabulary built before 2.18.0 knows no upgrades
+        const old = { ...vocabulary };
+        delete old.upgrades;
+        delete old.unitUpgrades;
+        assert.equal(
+            checkExpression('unit.picks(upgrade:sidearms) > 0', unitWhen, old)
+                .ok,
+            false
+        );
+        assert.match(
+            errors('unit.picks(upgrad:sidearms) > 0')[0],
+            /unknown reference kind 'upgrad:' \(did you mean 'upgrade'\?\)/
+        );
+    });
+
+    it('takes upgrade: only in picks, and only upgrades there', () => {
+        assert.deepEqual(errors('unit.has(upgrade:sidearms)'), [
+            "unit.has() doesn't take 'upgrade:' (expected weapon:, equipment:); only unit.picks() and profile.picks() do",
+        ]);
+        for (const source of [
+            'unit.is(upgrade:sidearms)',
+            'group.count(upgrade:sidearms) > 1',
+            'list.sum(points, upgrade:sidearms) > 1',
+        ])
+            assert.match(
+                errors(source)[0],
+                /doesn't take 'upgrade:'.*only unit\.picks\(\) and profile\.picks\(\) do$/
+            );
+        assert.deepEqual(errors('unit.picks(weapon:axe) > 0'), [
+            "unit.picks() doesn't take 'weapon:' (expected upgrade:)",
+        ]);
+        assert.match(
+            errors('unit.picks(@line-troops) > 0')[0],
+            /doesn't take a selector \(expected upgrade:\)/
+        );
+        assert.match(
+            errors('unit.picks(2) > 0')[0],
+            /takes a reference \(upgrade:\)/
+        );
+        assert.deepEqual(errors('group.picks(upgrade:sidearms) > 0'), [
+            "group.picks() isn't available (on group: count, has, is, sum)",
+        ]);
+    });
+
+    it('checks how many upgrades picks takes', () => {
+        assert.deepEqual(
+            errors('option.picks(upgrade:sidearms) > 0', optionWhen),
+            [
+                "option.picks() takes no arguments: it counts this option's own picks; to count an upgrade's picks use unit.picks(upgrade:…) or profile.picks(upgrade:…)",
+            ]
+        );
+        assert.deepEqual(errors('unit.picks() > 0'), [
+            "unit.picks() takes one or two upgrades, e.g. unit.picks(upgrade:x); option.picks() counts an option's own picks",
+        ]);
+        assert.deepEqual(
+            errors(
+                'unit.picks(upgrade:sidearms, upgrade:rifle-slot, upgrade:knife-slot) > 0'
+            ),
+            [
+                'unit.picks() takes one or two upgrades, e.g. unit.picks(upgrade:x)',
+            ]
+        );
+        assert.deepEqual(
+            warnings('unit.picks(upgrade:sidearms, upgrade:sidearms) > 0'),
+            ["'upgrade:sidearms' is given twice; the second changes nothing"]
+        );
+        assert.deepEqual(warnings('unit.picks(upgrade:sidearms) >= 0'), [
+            'this comparison is always true (picks() is never negative)',
+        ]);
     });
 
     it('checks types', () => {

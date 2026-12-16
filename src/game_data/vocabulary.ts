@@ -159,21 +159,49 @@ function givenSubTypes(sources: Array<TraitSource>) {
     return [...tags];
 }
 
+/*
+ * The records with those of every other sub-faction of their faction, whose
+ * upgrades an `upgrade:` reference may name: a parent's expression counts
+ * picks from a list one of its sub-factions adds (validator 2.18.0)
+ */
+function family(
+    records: Array<VocabularyRecords>,
+    subFactions: Array<Partial<VocabularyRecords>>
+) {
+    const ids = new Set(records.flatMap((r) => [r.id, r.parent?.faction]));
+    ids.delete(undefined);
+    return [
+        ...records,
+        ...subFactions.filter((s) => ids.has(s.parent?.faction)),
+    ];
+}
+
+/** Records expressions may name, with the faction or sub-faction they are of when known */
+type VocabularyRecords = Partial<FactionRecords> &
+    Partial<Pick<SubFaction, 'id' | 'parent'>>;
+
 /**
  * What expressions in a faction (optionally with one of its sub-factions
  * merged in) may refer to: its own records, then the game's. `factions` and
  * `subFactions` are every one available, for `faction:` / `subfaction:`
  * references; the traits they name (when given whole) are known to `trait:`
  * references everywhere, since `main` and `list` see other factions' units.
+ * The upgrades of the records' other sub-factions are known to `upgrade:`
+ * references, so give every sub-faction, taken or not.
  */
 export function buildVocabulary(
     game: GameSystem,
-    records: Array<Partial<FactionRecords>>,
+    records: Array<VocabularyRecords>,
     factions: Array<Pick<Faction, 'id'> & TraitSource>,
-    subFactions: Array<Pick<SubFaction, 'id'> & TraitSource>
+    subFactions: Array<
+        Pick<SubFaction, 'id'> &
+            Partial<Pick<SubFaction, 'parent'>> &
+            TraitSource
+    >
 ): ExpressionVocabulary {
     const all = (key: keyof FactionRecords) =>
         records.flatMap((r) => keys(r[key]));
+    const upgradeSources = family(records, subFactions);
     const subChoices = [game.subChoices, ...records.map((r) => r.subChoices)];
 
     return {
@@ -198,6 +226,16 @@ export function buildVocabulary(
         subTypes: subTypeTags(game),
         traits: traitsOf([game, ...records, ...factions, ...subFactions]),
         definedTraits: definedTraits(game),
+        upgrades: [...new Set(upgradeSources.flatMap((r) => keys(r.upgrades)))],
+        unitUpgrades: [
+            ...new Set(
+                upgradeSources.flatMap((r) =>
+                    Object.values(r.units ?? {}).flatMap((u) =>
+                        keys(u.upgrades)
+                    )
+                )
+            ),
+        ],
         resources: Object.fromEntries(
             Object.values(game.resources).map((r) => [r.id, r.scope])
         ),
