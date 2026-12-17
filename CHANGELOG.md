@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **`swapFrom` on gear filed elsewhere.** The checker now warns when an upgrade's `swapFrom` can't take its gear because the two are filed in different places, so its options could never be picked. Before, it accepted gear without a `profileId` as held by every profile, and gear on any profile as held by the unit at large.
+    - **Gear at large, upgrade on a profile:** `weapon 'rifle' is the unit's at large, not on 'trooper', so there is nothing to take off; give its defaultGear entry profileId 'trooper' (one entry for each profile that holds it)`. When a sibling upgrade's `default` option gives the gear, the warning names that upgrade instead.
+    - **Gear on a profile, upgrade at large:** the warning names the profiles that hold it and suggests the upgrade's `profileId`, or one upgrade for each profile.
+    - **No warning** when the gear is also held where the upgrade takes it from, when the upgrade's `restrictions.required` names it, or on a unit with exactly one profile, which holds whatever names no profile.
+    - `limitBy` and `restrictions` count gear wherever it is filed, so they need no such check. Option `swaps` take gear the same way as `swapFrom`, but are still not checked against what the unit holds.
+- The data schema spec (§6) now says where gear is filed and what can take it; the authoring guide (upgrades, common mistakes) says so too.
+- **For the app:** nothing to change; the warning describes what the gear engine already does.
+- No schema or data format change: `schemaVersion`, `expressionVersion` and the example's `minValidatorVersion` (2.18.0) stay as they are. Data that was clean may now get this warning.
+
 ## 2.18.0
 
 - **Counting an upgrade's picks.** Expressions can count what was picked, not only the gear held, for rules such as "any model whose rifle has been exchanged for an item from the sidearms list may take a shield": `"if": "max(1, option.picks()) <= profile.picks(upgrade:sidearms)"`. Before, a condition could only count gear: a later swap of the picked item broke it, and a faction couldn't name the items its sub-factions add to a list.

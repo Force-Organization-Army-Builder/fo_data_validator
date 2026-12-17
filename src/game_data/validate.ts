@@ -2050,8 +2050,9 @@ class Validator {
     /*
      * `swapFrom` names gear every non-default pick takes off: it must exist,
      * the count must be positive, there must be something to swap to, and the
-     * unit should hold it by default (a warning: the holder may come from a
-     * sub-faction) unless `restrictions.required` names it.
+     * unit should hold it by default where the upgrade takes it from (a
+     * warning: the holder may come from a sub-faction) unless
+     * `restrictions.required` names it.
      */
     private swapFrom(path: string, upgrade: Upgrade, unit: Unit, scope: Scope) {
         const swap = upgrade.swapFrom;
@@ -2069,39 +2070,80 @@ class Validator {
                 'warning'
             );
 
-        const held = (ref: GearRef, profileId?: string) =>
-            ref.kind === swap.kind &&
-            ref.id === swap.id &&
-            (!upgrade.profileId ||
-                !profileId ||
-                profileId === upgrade.profileId);
-        const holds =
-            (unit.defaultGear ?? []).some((g) => held(g, g.profileId)) ||
-            Object.values(unit.upgrades ?? {}).some((u) => {
-                if (!u.default) return false;
-                const option = u.options[u.default];
-                if (!option || 'target' in option) return false;
-                const refs =
-                    swap.kind === 'weapon'
-                        ? option.weaponRefs
-                        : option.equipmentRefs;
-                return (
-                    !!refs?.includes(swap.id) &&
-                    (!upgrade.profileId ||
-                        !u.profileId ||
-                        u.profileId === upgrade.profileId)
-                );
-            });
         // naming it in `restrictions.required` says an earlier pick gives it
         const required = upgrade.restrictions?.required.some(
             (r) => r.kind === swap.kind && r.id === swap.id
         );
-        if (!holds && !required)
+        if (required) return;
+
+        // gear is filed per profile, or under the unit at large (undefined);
+        // a unit's only profile holds what names no profile
+        const only =
+            unit.profiles.length === 1 ? unit.profiles[0].id : undefined;
+        const holders = this.defaultHolders(unit, swap).map((h) => ({
+            ...h,
+            profileId: h.profileId ?? only,
+        }));
+        const taker = upgrade.profileId ?? only;
+        if (holders.some((h) => h.profileId === taker)) return;
+
+        const gear = `${swap.kind} '${swap.id}'`;
+        const atLarge = holders.find((h) => h.profileId === undefined);
+        if (atLarge && unit.profiles.some((p) => p.id === taker)) {
+            const fix = atLarge.upgradeId
+                ? `give upgrade '${atLarge.upgradeId}' profileId '${taker}'`
+                : `give its defaultGear entry profileId '${taker}' (one entry for each profile that holds it)`;
             this.report(
                 at,
-                `the unit doesn't hold ${swap.kind} '${swap.id}' by default${upgrade.profileId ? ` on '${upgrade.profileId}'` : ''}, so there is nothing to take off`,
+                `${gear} is the unit's at large, not on '${taker}', so there is nothing to take off; ${fix}`,
                 'warning'
             );
+            return;
+        }
+        if (taker === undefined && holders.length) {
+            const ids = [...new Set(holders.map((h) => `'${h.profileId}'`))];
+            const fix =
+                ids.length > 1
+                    ? 'write one upgrade for each profile, with its profileId'
+                    : `give the upgrade profileId ${ids[0]}`;
+            this.report(
+                at,
+                `${gear} is on ${ids.join(' and ')}, not the unit's at large, so there is nothing to take off; ${fix}`,
+                'warning'
+            );
+            return;
+        }
+        this.report(
+            at,
+            `the unit doesn't hold ${gear} by default${upgrade.profileId ? ` on '${upgrade.profileId}'` : ''}, so there is nothing to take off`,
+            'warning'
+        );
+    }
+
+    /*
+     * Where the unit holds some gear by default: each `defaultGear` entry of it
+     * and each upgrade whose own `default` option gives it, with the profile
+     * the gear is filed under as written (none: the unit at large).
+     */
+    private defaultHolders(
+        unit: Unit,
+        { kind, id }: GearRef
+    ): Array<{ profileId?: string; upgradeId?: string }> {
+        const entries = (unit.defaultGear ?? [])
+            .filter((g) => g.kind === kind && g.id === id)
+            .map(({ profileId }) => ({ profileId }));
+        const upgrades = Object.values(unit.upgrades ?? {})
+            .filter((u) => {
+                const option = u.default ? u.options[u.default] : undefined;
+                if (!option || 'target' in option) return false;
+                const refs =
+                    kind === 'weapon'
+                        ? option.weaponRefs
+                        : option.equipmentRefs;
+                return !!refs?.includes(id);
+            })
+            .map((u) => ({ profileId: u.profileId, upgradeId: u.id }));
+        return [...entries, ...upgrades];
     }
 
     /*

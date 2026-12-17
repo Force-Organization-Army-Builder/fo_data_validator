@@ -1353,6 +1353,135 @@ describe('upgrade swapFrom', () => {
             ]
         );
     });
+
+    const squad = (set: GameDataSet) => set.factions[0].data.units['squad'];
+    const rifles = (set: GameDataSet, profileId: string) =>
+        squad(set).defaultGear!.find(
+            (g) => g.id === 'rifle' && g.profileId === profileId
+        )!;
+    const at =
+        'warning factions/field-army.json units/squad/upgrades/trooper-sidearm/swapFrom:';
+
+    it("warns when the upgrade is on a profile and the gear is the unit's at large", async () => {
+        const issues = await issuesAfter((set) => {
+            delete rifles(set, 'trooper').profileId;
+        });
+        assert.deepEqual(issues, [
+            `${at} weapon 'rifle' is the unit's at large, not on 'trooper', so there is nothing to take off; give its defaultGear entry profileId 'trooper' (one entry for each profile that holds it)`,
+        ]);
+    });
+
+    it("names the upgrade whose default option gives the unit's at large the gear", async () => {
+        const issues = await issuesAfter((set) => {
+            squad(set).defaultGear = squad(set).defaultGear!.filter(
+                (g) => g !== rifles(set, 'trooper')
+            );
+            squad(set).upgrades!['main-weapon'] = {
+                id: 'main-weapon',
+                name: 'Main weapon',
+                default: 'rifle',
+                perModel: { type: 'every' },
+                options: {
+                    rifle: {
+                        id: 'rifle',
+                        name: 'Rifle',
+                        cost: { points: 0 },
+                        weaponRefs: ['rifle'],
+                    },
+                },
+            };
+        });
+        assert.deepEqual(issues, [
+            `${at} weapon 'rifle' is the unit's at large, not on 'trooper', so there is nothing to take off; give upgrade 'main-weapon' profileId 'trooper'`,
+        ]);
+    });
+
+    it('accepts gear the profile holds besides what is at large', async () => {
+        const issues = await issuesAfter((set) => {
+            squad(set).defaultGear!.unshift({ kind: 'weapon', id: 'rifle' });
+        });
+        assert.deepEqual(issues, []);
+    });
+
+    it('does not warn about gear at large when restrictions.required names it', async () => {
+        const issues = await issuesAfter((set) => {
+            delete rifles(set, 'trooper').profileId;
+            sidearm(set).restrictions = {
+                exclusions: [],
+                required: [{ kind: 'weapon', id: 'rifle' }],
+                requiredAnd: false,
+            };
+        });
+        assert.deepEqual(issues, []);
+    });
+
+    it("warns when the upgrade is the unit's at large and the gear is on a profile", async () => {
+        assert.deepEqual(
+            await issuesAfter((set) => {
+                delete sidearm(set).profileId;
+            }),
+            [
+                `${at} weapon 'rifle' is on 'trooper' and 'sergeant', not the unit's at large, so there is nothing to take off; write one upgrade for each profile, with its profileId`,
+            ]
+        );
+        assert.deepEqual(
+            await issuesAfter((set) => {
+                delete sidearm(set).profileId;
+                squad(set).defaultGear = squad(set).defaultGear!.filter(
+                    (g) => g !== rifles(set, 'sergeant')
+                );
+            }),
+            [
+                `${at} weapon 'rifle' is on 'trooper', not the unit's at large, so there is nothing to take off; give the upgrade profileId 'trooper'`,
+            ]
+        );
+    });
+
+    it('keeps the plain warning for gear on another profile or an unknown one', async () => {
+        assert.deepEqual(
+            await issuesAfter((set) => {
+                squad(set).defaultGear = squad(set).defaultGear!.filter(
+                    (g) => g !== rifles(set, 'trooper')
+                );
+            }),
+            [
+                `${at} the unit doesn't hold weapon 'rifle' by default on 'trooper', so there is nothing to take off`,
+            ]
+        );
+        const issues = await issuesAfter((set) => {
+            delete rifles(set, 'trooper').profileId;
+            sidearm(set).profileId = 'troper';
+        });
+        assert.ok(
+            issues.includes(
+                `${at} the unit doesn't hold weapon 'rifle' by default on 'troper', so there is nothing to take off`
+            )
+        );
+    });
+
+    it("files gear without a profileId under a unit's only profile", async () => {
+        const swapRifle = (set: GameDataSet) => {
+            delete captainAxe(set).restrictions;
+            captainAxe(set).swapFrom = { kind: 'weapon', id: 'rifle' };
+        };
+        // the captain's rifle names no profile
+        assert.deepEqual(
+            await issuesAfter((set) => {
+                swapRifle(set);
+                captainAxe(set).profileId = 'captain';
+            }),
+            []
+        );
+        assert.deepEqual(
+            await issuesAfter((set) => {
+                swapRifle(set);
+                set.factions[0].data.units['captain'].defaultGear!.forEach(
+                    (g) => (g.profileId = 'captain')
+                );
+            }),
+            []
+        );
+    });
 });
 
 describe('gear notes', () => {
