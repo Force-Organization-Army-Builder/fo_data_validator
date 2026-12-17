@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.18.1
 
 - **`swapFrom` on gear filed elsewhere.** The checker now warns when an upgrade's `swapFrom` can't take its gear because the two are filed in different places, so its options could never be picked. Before, it accepted gear without a `profileId` as held by every profile, and gear on any profile as held by the unit at large.
     - **Gear at large, upgrade on a profile:** `weapon 'rifle' is the unit's at large, not on 'trooper', so there is nothing to take off; give its defaultGear entry profileId 'trooper' (one entry for each profile that holds it)`. When a sibling upgrade's `default` option gives the gear, the warning names that upgrade instead.

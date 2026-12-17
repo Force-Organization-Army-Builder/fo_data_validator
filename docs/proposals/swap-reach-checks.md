@@ -1,6 +1,6 @@
 # Note: swap checks that don't look everywhere
 
-Status: **on hold, nothing to build yet** (decided 2026-12-17). This records two known gaps in the checker, so they needn't be found again. Written against validator 2.18.0 plus the unreleased `swapFrom` warning (see `CHANGELOG.md`).
+Status: **on hold, nothing to build yet** (decided 2026-12-17). This records two known gaps in the checker, so they needn't be found again. Written against validator 2.18.1, which added the `swapFrom` warning (see `CHANGELOG.md`).
 
 Gear is filed per profile or under the unit at large, and an upgrade only takes gear from where it is filed itself (data schema spec §6, "Where gear is filed"). The checker warns when an upgrade's `swapFrom` can't reach its gear. Two cases are left.
 
