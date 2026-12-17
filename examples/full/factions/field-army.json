@@ -67,6 +67,7 @@
                     "kind": "weapon",
                     "id": "rifle",
                     "perModel": true,
+                    "profileId": "trooper",
                     "excludeProfiles": { "anyOf": ["Sergeant"] }
                 },
                 { "kind": "weapon", "id": "rifle", "profileId": "sergeant" },
