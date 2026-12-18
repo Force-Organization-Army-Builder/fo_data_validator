@@ -27,6 +27,7 @@ A **source** is a folder (or repo) with a `forceorg.json` manifest at its root:
 ```
 my-data/
   forceorg.json
+  CHANGELOG.md          (optional, see below)
   game.json
   factions/warband.json
   sub-factions/veterans.json
@@ -61,6 +62,38 @@ my-data/
 | game file | `game.schema.json` | the game's vocabulary and the records every faction shares |
 | faction file | `faction.schema.json` | one faction's units, gear, upgrades, rules, groups |
 | sub-faction file | `sub-faction.schema.json` | a modifier of one faction |
+
+### Telling players what changed (`CHANGELOG.md`)
+
+A source can keep a `CHANGELOG.md` beside its `forceorg.json`. It is optional. The Force Org app finds it by its name, spelt exactly like that: it isn't a manifest field, so don't list it in `forceorg.json` (the manifest refuses fields it doesn't know). `fo-validate` doesn't read or check it, and versions of the app from before this feature ignore it.
+
+```markdown
+# Changelog
+
+## Unreleased
+
+- Veterans may take a banner.
+
+## 1.2.0 - 2026-11-24
+
+- **Carrier:** now 90 points, was 100.
+    - Its crew upgrade costs the same as before.
+- Fixed the rifle's range.
+
+## 1.1.0
+
+- Added the warband's scouts.
+```
+
+- **One `## 1.2.0` heading per version**, newest first, with the date after it as `YYYY-MM-DD` if you like. Use the `version` in your game file (`game.json` above), so raise that version when you release; the app matches the two.
+- **Bullets under it**, one per change, nested where that helps. Write them for players.
+- **Changes not released yet** go under `## Unreleased`.
+- **Supported Markdown:** headings, nested bullets, paragraphs, code, bold, emphasis and `http(s)` links. HTML is shown as plain text. Anything above the first version heading, such as a title, is left out.
+- **Size:** up to 512 KB. The app treats a larger file as no change log.
+
+The app shows the file in Settings → Change log, offers what's new when the source updates, and, for a list built with an older version of the game, opens what came after that version.
+
+What's new is worked out by comparing entries by their words, wherever they are in the file. Moving an entry from `Unreleased` into a release doesn't make it new again, but rewording it does, so leave old entries as they are unless they are wrong.
 
 ## 3. Rules that apply everywhere
 
