@@ -12,7 +12,7 @@ An upgrade may set `min` and `max`, and an option may set `max`. The checker acc
 | 2 | Upgrade `max` | Deprecated in 2.19.0, removed in 3.0.0 (decided) |
 | 3 | Option `max` | Deprecated in 2.19.0, removed in 3.0.0 (decided) |
 | 4 | A cap from an expression | Not now: no rule needs one. If one does, `perModel.max` takes an expression (decided) |
-| 5 | What `min` counts | Non-default picks, so a pick of the `default` doesn't count (recommended, see [Does the default count?](#does-the-default-count)) |
+| 5 | What `min` counts | Non-default picks, so a pick of the `default` doesn't count (decided, see [Does the default count?](#does-the-default-count)) |
 | 6 | When `min` doesn't apply | The upgrade's `when` is false, another pick replaces it, or no model can take it (recommended) |
 
 ---
