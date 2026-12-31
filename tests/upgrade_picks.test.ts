@@ -6,6 +6,7 @@ import { withAddedOptions } from '../src/game_data/added_options';
 import { readSource } from '../src/game_data/read_source';
 import {
     countPicks,
+    mostPicks,
     picksTowardsMin,
     type UpgradePicks,
 } from '../src/game_data/upgrade_picks';
@@ -303,4 +304,21 @@ describe('picksTowardsMin', () => {
         assert.equal(towards('every', [pick('axe', 0)]), 0);
         assert.equal(towards('single', undefined), 0);
     });
+});
+
+describe('mostPicks', () => {
+    const cases: Array<[Pick<Upgrade, 'multiSelect' | 'perModel'>, number]> = [
+        [{ perModel: { type: 'every' } }, 1],
+        [{ perModel: { type: 'single', max: 2 } }, 1],
+        [{ perModel: { type: 'single', max: 2 }, multiSelect: true }, 2],
+        [{ perModel: { type: 'single' }, multiSelect: true }, Infinity],
+        [{ perModel: { type: 'multiple' } }, 1],
+        [{ perModel: { type: 'multiple', max: 3 } }, 3],
+        [{ perModel: { type: 'some', max: 3 } }, Infinity],
+        [{ perModel: { type: 'one-in-x', everyX: 5 } }, Infinity],
+    ];
+    for (const [upgrade, most] of cases)
+        it(`is ${most} for ${JSON.stringify(upgrade)}`, () => {
+            assert.equal(mostPicks(upgrade), most);
+        });
 });
