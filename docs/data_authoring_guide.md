@@ -351,6 +351,7 @@ Patterns:
 - **When it doesn't apply:** while the upgrade's `when` is false, while another pick `replaces` the upgrade, and while no model can take it. It is also lowered to the picks the upgrade's `perModel` allows at the unit's size. So a rule for some units only is a `when` with a `min`: `"when": { "if": "unit.is(trait:warden)", … }, "min": 1`.
 - **It does apply when gear is in the way.** If the player exchanged the rifle elsewhere, "must exchange its rifle" is still broken, and is reported.
 - **Where it goes:** on the unit's upgrade. A shared list's own `min` isn't read through a reference, only on the copies a sub-faction's `addUpgrade` makes. On a mirror it isn't read: put it on the source.
+- **The checker warns** about `min` on a mirror, `min: 0` (the default), and a fixed `min` the upgrade can never reach, such as 2 on an `every` upgrade or 1 where the `default` is the only option.
 - `restrictions.required` doesn't require a pick. It blocks the upgrade until the unit holds that gear.
 
 Instead of a `max`:
