@@ -1336,6 +1336,16 @@ describe('upgrade min and the deprecated max', () => {
             { multiSelect: true, default: 'a' },
             'there are 2 options besides the default, each picked once',
         ],
+        [4, { multiSelect: true }, 'there are 3 options, each picked once'],
+        [
+            1,
+            {
+                perModel: { type: 'every' },
+                default: 'a',
+                options: { a: own('a') },
+            },
+            "the default is the only option, and it doesn't count",
+        ],
     ];
     for (const [min, extra, why] of unreachable)
         it(`warns about min ${min} when ${why}`, async () => {
