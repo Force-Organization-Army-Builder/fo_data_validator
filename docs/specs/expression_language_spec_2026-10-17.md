@@ -32,7 +32,8 @@ If a game's `terms` give them words, e.g. `core.` and `formation.`, those may be
 | --- | --- | --- |
 | `when.if` | units, upgrades, options, groups, slots, slot options (validator 2.6.0), stat and special-rule effects, expression list rules | bool |
 | `unitWhen.if` | slots (validator 2.6.0): a condition on the unit filling the slot | bool |
-| `min`, `max` | upgrades, options, groups, group types, count list rules, unit `limit.max`, slot `repeat.max`, composition block `max` (validator 1.10.0) | number |
+| `min` | upgrades (validator 2.19.0) | number |
+| `min`, `max` | groups, group types, count list rules, unit `limit.max`, slot `repeat.max`, composition block `max` (validator 1.10.0) | number |
 | cost values | `cost` maps on units and options (`{ "points": "…" }`) | number |
 
 A numeric field holds either a plain number or an expression string; a `when` is always a **condition object** with the player-facing reason:
@@ -154,8 +155,8 @@ A field sees its own subject and everything containing it.
 | Slot `when`, `repeat.max` | `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | Slot `unitWhen`, slot option `when` (validator 2.6.0) | `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | Unit `when`, `limit.max`, `cost`; composition block `max`, `cost` | `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` (a block's `max` may call `unit.models()` only on a block with `replaces`; data schema spec §5.1) |
-| Upgrade `when` / `min` / `max` | `profile` (with `profileId`), `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
-| Option `when` / `max` / `cost` | `option`, plus everything an upgrade sees |
+| Upgrade `when` / `min` | `profile` (with `profileId`), `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
+| Option `when` / `cost` | `option`, plus everything an upgrade sees |
 | Stat / special-rule effect `when` | `profile`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | Trait effect `when` | as a stat effect's; without `profiles` (validator 2.9.0), without `profile` |
 | Sub-type effect `when` (validator 2.10.0) | as a trait effect's |
@@ -262,7 +263,7 @@ The package's `countPicks(upgrades, factionUpgrades, selections, refs, { profile
 - **Candidates are evaluated as if placed.** A unit in the picker is evaluated as if it were in the slot; a group in the Add menu as if it were in the list.
 - **`when` false on something not picked:** it's shown disabled with the condition's `message` (the "prevent, don't report" rule).
 - **`when` false on something already picked:** a list alert with the `message`; nothing is removed automatically. Only typed rules auto-fix, because they know how.
-- **`min` / `max`:** compared live; a result that isn't a whole number is rounded down. Use `floor` / `ceil` to make rounding explicit. A composition block's `max` counts a negative result as 0, and copies above it are flagged, not removed (data schema spec §5.1).
+- **`min` / `max`:** compared live (the deprecated `max` of upgrades and options is never read, and an upgrade's `min` is compared with its non-default picks, data schema spec §6); a result that isn't a whole number is rounded down. Use `floor` / `ceil` to make rounding explicit. A composition block's `max` counts a negative result as 0, and copies above it are flagged, not removed (data schema spec §5.1).
 - **`cost`:** must be zero or more.
 - **Evaluation errors** (division by zero, a negative cost) never crash the builder: the rule is treated as not met (`when` false, `max` 0, `min` unmet, the item can't be priced) and shown as a data error naming the source, record and field.
 - **Determinism:** the same list and data always give the same result.

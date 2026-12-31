@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.19.0
+
+- **An upgrade's `min` now has a meaning: the fewest picks it must hold.** "This model must have one of the following" is `"min": 1`; with fewer picks the list is invalid. Before, the checker accepted `min` and no app read it.
+    - **What counts:** non-default picks, by amount; a pick of a `single` or `every` upgrade counts once. The `default` never counts, so "must exchange its rifle" is `"default": "rifle", "min": 1`, and an upgrade whose default is a legal choice needs no `min`.
+    - **When it doesn't apply:** while the upgrade's `when` is false, while another pick replaces it, or while no model can take it. It is lowered to what `perModel` allows at the unit's size. It does apply when the unit's gear stands in the way of the pick.
+    - **New warnings:** `min` on a mirror, `min: 0`, and a fixed `min` the upgrade can never reach.
+- **Deprecated: an upgrade's `max` and an option's `max`.** No app ever read them. Setting one is now a warning, and validator 3.0.0 removes both. Use `perModel.max`, `perModel.type` `one-in-x` or `limitBy`; the authoring guide ("Requiring a pick: `min`") lists what to write for each rule. `perModel.max` and the `max` of groups, slots, composition blocks, unit limits and list rules are unchanged.
+- The authoring guide no longer says `restrictions.required` can require a pick: it only blocks an upgrade until the unit holds some gear.
+- `examples/full`: the squad's `heavy-weapons` is one cannon per five models (`one-in-x`), instead of four limits that disagreed; `sapper-tools` must be picked (`min: 1`).
+- **For the app:**
+    - Report an upgrade with fewer picks than its `min` as a list issue that makes the list invalid, never picking for the player. Show an added upgrade (`grantedBy`) with an unmet `min` even when the unit's gear blocks it.
+    - `picksTowardsMin(upgrade, picks)` counts the picks, and `mostPicks(upgrade)` is the most it can reach at any size.
+    - Stop offering the two `max` fields in editors.
+- No data format change: `schemaVersion` and `expressionVersion` stay 1, and data that passed still passes, though it may get the new warnings. Data that relies on `min` should set `"minValidatorVersion": "2.19.0"` in its manifest, and needs an app that enforces it.
+
 ## 2.18.1
 
 - **`swapFrom` on gear filed elsewhere.** The checker now warns when an upgrade's `swapFrom` can't take its gear because the two are filed in different places, so its options could never be picked. Before, it accepted gear without a `profileId` as held by every profile, and gear on any profile as held by the unit at large.

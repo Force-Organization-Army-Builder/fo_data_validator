@@ -1279,6 +1279,96 @@ describe('perModel count', () => {
     });
 });
 
+describe('upgrade min and the deprecated max', () => {
+    const at = 'warning factions/field-army.json units/squad/upgrades';
+    const squad = (set: GameDataSet) =>
+        set.factions[0].data.units['squad'].upgrades!;
+    const own = (id: string): Option => ({ id, name: id, cost: { points: 0 } });
+    /* a plain upgrade of the squad's with `min`, three options and `extra` */
+    const withMin =
+        (min: number | string, extra: Partial<Upgrade>) =>
+        (set: GameDataSet) => {
+            squad(set)['test'] = {
+                id: 'test',
+                name: 'Test',
+                perModel: { type: 'single' },
+                options: { a: own('a'), b: own('b'), c: own('c') },
+                min,
+                ...extra,
+            };
+        };
+
+    const fine: Array<[string, number | string, Partial<Upgrade>]> = [
+        ['one of a single choice', 1, {}],
+        ['one of an every upgrade', 1, { perModel: { type: 'every' } }],
+        ['two ticks', 2, { multiSelect: true }],
+        ['two repeats', 2, { perModel: { type: 'multiple', max: 2 } }],
+        ['a number of models', 5, { perModel: { type: 'some' } }],
+        ['an expression', 'floor(unit.models() / 5)', {}],
+        [
+            'more than the options of a list that can grow',
+            2,
+            {
+                multiSelect: true,
+                options: { sidearms: { id: 'sidearms', target: 'sidearms' } },
+            },
+        ],
+    ];
+    for (const [what, min, extra] of fine)
+        it(`accepts ${what}`, async () => {
+            assert.deepEqual(await issuesAfter(withMin(min, extra)), []);
+        });
+
+    const unreachable: Array<[number, Partial<Upgrade>, string]> = [
+        [2, {}, "the upgrade holds at most 1 (perModel.type 'single')"],
+        [
+            2,
+            { perModel: { type: 'every' } },
+            "the upgrade holds at most 1 (perModel.type 'every')",
+        ],
+        [
+            3,
+            { perModel: { type: 'multiple', max: 2 } },
+            "the upgrade holds at most 2 (perModel.type 'multiple')",
+        ],
+        [
+            3,
+            { multiSelect: true, default: 'a' },
+            'there are 2 options besides the default, each picked once',
+        ],
+    ];
+    for (const [min, extra, why] of unreachable)
+        it(`warns about min ${min} when ${why}`, async () => {
+            assert.deepEqual(await issuesAfter(withMin(min, extra)), [
+                `${at}/test/min: min ${min} can never be met: ${why}`,
+            ]);
+        });
+
+    it('warns about min 0, and min on a mirror', async () => {
+        const issues = await issuesAfter((set) => {
+            withMin(0, {})(set);
+            set.factions[0].data.units['sapper-team'].upgrades![
+                'foreman-tools'
+            ].min = 1;
+        });
+        assert.deepEqual(issues.sort(), [
+            "warning factions/field-army.json units/sapper-team/upgrades/foreman-tools/min: min isn't read on a mirror, whose picks follow its source's; put it on 'sapper-tools'",
+            `${at}/test/min: min 0 is the default; leave it out`,
+        ]);
+    });
+
+    it('warns about max on an upgrade and on an option', async () => {
+        const issues = await issuesAfter((set) => {
+            squad(set)['extra-kit'].max = 2;
+            (squad(set)['extra-kit'].options['pack'] as Option).max = 1;
+        });
+        assert.deepEqual(issues, [
+            `${at}/extra-kit/max: max on an upgrade is never read, and validator 3.0.0 removes it; use perModel.max, perModel.type 'one-in-x' or limitBy`,
+            `${at}/extra-kit/options/pack/max: max on an option is never read, and validator 3.0.0 removes it; give the option its own upgrade with perModel.max, or use a when`,
+        ]);
+    });
+});
+
 describe('upgrade swapFrom', () => {
     const sidearm = (set: GameDataSet) =>
         set.factions[0].data.units['squad'].upgrades!['trooper-sidearm'];
@@ -1639,6 +1729,7 @@ describe('upgrade mirrorOf', () => {
     it('does not chain mirrors', async () => {
         const issues = await issuesAfter((set) => {
             sapper(set).mirrorOf = 'foreman-tools';
+            delete sapper(set).min; // not read on a mirror
         });
         assert.deepEqual(issues, [
             "error factions/field-army.json units/sapper-team/upgrades/sapper-tools/mirrorOf: 'foreman-tools' mirrors 'sapper-tools' itself; mirror 'sapper-tools' directly",

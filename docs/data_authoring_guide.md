@@ -284,7 +284,7 @@ A unit's `upgrades` is a record of `Upgrade`s; each holds `options`.
 
 - `perModel.type`: `single` (once), `multiple` (any number of times), `every` (every model), `some` (any number of models), `one-in-x` (`count`, default 1, per `everyX` models). `max` and `excludeProfiles` refine it. See "How picks are controlled" below.
 - `perModel.count` (validator 1.9.0, `one-in-x` only): picks allowed per `everyX` models, a whole number of at least 1. "Up to two models in every five may each swap their rifle for …" is `"perModel": { "type": "one-in-x", "everyX": 5, "count": 2 }`: 2 picks for 5 to 9 models, 4 for 10. It is an error on any other type (for a fixed number of picks use `multiple` with `max`), and a warning when it is 1, the default. See `trooper-sidearm` in `examples/full`.
-- An option gives gear through `weaponRefs` / `equipmentRefs` (faction weapon/equipment ids). It may also have `swaps`, `subChoices`, `effects`, `when`, `max`.
+- An option gives gear through `weaponRefs` / `equipmentRefs` (faction weapon/equipment ids). It may also have `swaps`, `subChoices`, `effects` and `when`. Its `max` is deprecated: see "Requiring a pick: `min`" below.
 - `{ "id", "target" }` is an **UpgradeReference** to a faction-level upgrade in the faction's `upgrades`, so a shared gear list is written once. When option ids clash, the upgrade's own option wins, then the first-referenced shared upgrade.
 - **Restrictions** (`restrictions: { "exclusions": [...], "required": [...], "requiredAnd": false }`) and `limitBy` point at gear (`{ "kind": "weapon" | "equipment", "id" }`), not at options, so a rifle satisfies a requirement whichever slot it came from. Write an exclusion on one side only; it applies both ways.
 - `replaces`: sibling upgrades that a non-default pick takes the place of. `limitBy`: caps non-default picks at Σ `count` × the gear held (zero held blocks it).
@@ -309,7 +309,8 @@ Three settings decide how many options an upgrade holds at once and how they are
     | `one-in-x` | `count × floor(models / everyX)` (`count` defaults to 1) | `count` picks per `everyX` models; `everyX` is required |
 
 - **`multiSelect`** (boolean) lets the options be held together, shown as checkboxes. Without it, `single` and `every` upgrades are a single choice; `multiple` and `some` upgrades already hold several picks, shown with amounts. A full multi-select upgrade drops its earliest pick to make room for a new one. If the cap is 1, the options just take turns, whatever `multiSelect` says.
-- **Upgrade `min` / `max`** (numbers or expressions) are checked as expressions, but **the app does not enforce them**: nothing counts picks or models against them. Cap picks with `perModel` and `limitBy`, and require a pick with `restrictions.required` or a list rule.
+- **Upgrade `min`** (a number or an expression, validator 2.19.0) is the fewest picks the upgrade must hold; with fewer, the list is invalid. See "Requiring a pick: `min`" below.
+- **Upgrade and option `max` are deprecated** (validator 2.19.0): no app ever read them, the checker warns about them, and validator 3.0.0 removes them. Cap picks with `perModel` and `limitBy`.
 
 Patterns:
 
@@ -332,7 +333,35 @@ Patterns:
 
 `limitBy` caps the non-default picks at Σ `count` × the gear held, so exchanges follow the gear the unit really has; `swaps` removes the old gear. For "each model of a profile may take one", use `"type": "some"` with a `profileId`.
 
-Pitfall: `min: 2, max: 2` on the upgrade does not make it "pick two", because the app ignores them. Put the limit in `perModel.max`; `multiple` states the intent most clearly.
+##### Requiring a pick: `min`
+
+`"min": 1` on an upgrade says the player must pick something from it (validator 2.19.0, and an app that enforces it). Nothing is picked for them: the unit has a list issue, and the list is invalid, until they choose.
+
+**The `default` doesn't count**, as in `limitBy` and `picks`: it is the gear the unit starts with. So write what the rule says:
+
+| Rule | Write |
+|---|---|
+| "Must have one of the following", with no starting item | `"min": 1`, no `default` |
+| "Must have one of the following", where the starting item is one of them | `default`, no `min` (with `min: 1`, keeping the starting item would be an issue) |
+| "Must exchange its rifle for one of the following" | `"default": "rifle"` and `"min": 1`; or no `default`, options that swap the rifle, and `"min": 1` |
+| "Choose exactly two, repeats allowed" | `"min": 2`, `"perModel": { "type": "multiple", "max": 2 }` |
+| "Choose two different ones" | `"min": 2`, `"perModel": { "type": "single", "max": 2 }`, `"multiSelect": true` |
+
+- **What counts:** amounts, except that a pick of a `single` or `every` upgrade counts once: `every` with `min: 1` is "every model must take one, all the same".
+- **When it doesn't apply:** while the upgrade's `when` is false, while another pick `replaces` the upgrade, and while no model can take it. It is also lowered to the picks the upgrade's `perModel` allows at the unit's size. So a rule for some units only is a `when` with a `min`: `"when": { "if": "unit.is(trait:warden)", … }, "min": 1`.
+- **It does apply when gear is in the way.** If the player exchanged the rifle elsewhere, "must exchange its rifle" is still broken, and is reported.
+- **Where it goes:** on the unit's upgrade. A shared list's own `min` isn't read through a reference, only on the copies a sub-faction's `addUpgrade` makes. On a mirror it isn't read: put it on the source.
+- `restrictions.required` doesn't require a pick. It blocks the upgrade until the unit holds that gear.
+
+Instead of a `max`:
+
+| Rule | Write |
+|---|---|
+| "Up to two" | `perModel.max` |
+| "One for every five models" | `perModel.type` `one-in-x` |
+| "Up to three of this item" | an upgrade of its own, `"perModel": { "type": "multiple", "max": 3 }` |
+| "Each item once" | `"perModel": { "type": "single", "max": <how many options there are> }` with `multiSelect`: an option is ticked once at most. Without the `max`, the cap is the unit's model count, which is 1 for a single model |
+| A cap that depends on the list, or on one item of a list whose items repeat | a `when`, e.g. `max(1, option.picks()) <= 1`. It is reported once broken, not prevented |
 
 ##### Same item for every model: `mirrorOf`
 
@@ -373,7 +402,7 @@ Rules the checker enforces (errors unless noted):
 - The mirror and its source don't `replace` each other (the mirror would remove its own source, or picking the source would remove its mirror). Other `replaces` on a mirror are allowed: they take effect whenever the mirror is filled.
 - *Warning*: the mirror's `multiSelect` differs from the source's. A mirror takes every option its source holds, so they should agree.
 - *Warning*: the mirror has `restrictions` (on the upgrade or on a reference) or `limitBy`. These can stop the mirror copying a pick the source made, leaving its models without the same item. Put such limits on the source.
-- Not checked: the mirror's `when`, `min`/`max` and options' `when`/`max` apply as on any upgrade; a mirror whose `when` is false simply isn't filled.
+- Not checked: the mirror's `when` and its options' `when` apply as on any upgrade; a mirror whose `when` is false simply isn't filled.
 
 Sub-faction `addUpgrade` doesn't interact with `mirrorOf`: it adds copies of faction upgrades, which have no `mirrorOf`, and a mirror's source must be one of the unit's own `upgrades`, so it can't name an added copy. `grantedBy` on those copies is unrelated.
 
@@ -713,7 +742,7 @@ To give a parent's shared list (a faction upgrade that units pull in with an Upg
 }
 ```
 
-- Keys are ids of the **parent's** faction upgrades; values are options, as in a faction upgrade's `options`. Each one is checked like any option (gear, costs, effects, `when`, `max`, `subChoices`).
+- Keys are ids of the **parent's** faction upgrades; values are options, as in a faction upgrade's `options`. Each one is checked like any option (gear, costs, effects, `when`, `subChoices`).
 - The additions are appended to the list after every taken sub-faction's records and overrides are merged in, so every unit referencing `sidearms` offers `cutlass`, with the referencing upgrade's `perModel`, `swapFrom`, `profileId`, restrictions and `gearNote`. `addUpgrade` copies of the list include them. A unit's own option with the same id still wins, as with any shared option.
 - An addition never replaces an option: an id the parent's list already has is an error (override the list to change that option). Adding to a list the sub-faction also overrides is an error (put the options in the override), as is adding to one of its own upgrades (write them there).
 - Sub-factions that can be taken together must add an id **identically**, or use different ids. The same goes for an addition and another sub-faction's override of the list. Identical copies merge as one. In `examples/full` both heritages add to `sidearms`, so an army with both offers `knife`, `axe`, `cutlass` and `broadsword`, and one with neither offers only `knife` and `axe`.
@@ -808,7 +837,7 @@ list.limit(points) >= 3000                        a condition: when of a group
 unit.has(weapon:cannon) ? 25 : 15              a number: cost of an option
 ```
 
-**Where:** `when.if` (bool); `min`/`max` on upgrades, options, groups, group types, count rules, unit `limit.max`, slot `repeat.max`, composition block `max` (validator 1.10.0) (number); cost values and resource `grants` (number).
+**Where:** `when.if` (bool); `min` on upgrades (validator 2.19.0); `min`/`max` on groups, group types, count rules, unit `limit.max`, slot `repeat.max`, composition block `max` (validator 1.10.0) (number); cost values and resource `grants` (number).
 
 **Syntax:** numbers; `+ - * /`; `== != < <= > >=` (not chainable); `and or not true false`; `a ? b : c` (spaces around the colon); `( )`. Names are lowercase with single hyphens inside, so write `a - b` with spaces for subtraction. No variables, strings, loops or property access.
 
@@ -821,8 +850,8 @@ unit.has(weapon:cannon) ? 25 : 15              a number: cost of an option
 | slot `when`/`repeat.max`, slot option cost | `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | slot `unitWhen`, slot option `when` (validator ≥2.6.0) | `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | unit `when`/`limit.max`/cost, composition block `max`/cost | `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
-| upgrade `when`/`min`/`max` | the unit's, plus `profile` when the upgrade has a `profileId` |
-| option `when`/`max`/cost, sub-choice values | `option`, plus an upgrade's |
+| upgrade `when`/`min` | the unit's, plus `profile` when the upgrade has a `profileId` |
+| option `when`/cost, sub-choice values | `option`, plus an upgrade's |
 | stat / special-rule effect `when` | `profile`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` (trait effects with `profiles`, validator ≥2.9.0, too; other trait effects, special-rule effects with `weapons` and slot-tag effects: the same without `profile`) |
 | special rule `grants` | `rule`, `unit`, `slot`, `group`, `contingent`, `root`, `main`, `list` |
 | sub-faction `when`, sub-faction group `min`/`max` | `contingent`, `root`, `main`, `list` |
@@ -885,6 +914,8 @@ The complete reference is `docs/specs/expression_language_spec_2026-10-17.md`; t
 - A special-rule effect without `weapons` for a rule that belongs on the unit's weapons: it gives the rule to the models instead. Add `"weapons": { "templates": [...] }` (validator 2.17.0+).
 - `count` or `has` on a list's items for a rule about what was exchanged or chosen: a later swap or a sub-faction's addition to the list breaks it. Use `unit.picks(upgrade:…)` / `profile.picks(upgrade:…)` (validator 2.18.0+).
 - An option's `when` of `option.picks() <= profile.picks(…)`: the option isn't taken yet, so 0 always passes. Write `max(1, option.picks()) <= …`.
+- `min: 1` on an upgrade whose `default` is itself a legal choice: the default doesn't count, so keeping it becomes an issue. Leave `min` out.
+- `max` on an upgrade or an option (deprecated, never read); use `perModel.max`, `one-in-x` or `limitBy`.
 - An expression using a scope the field can't see, a verb the scope doesn't have, or `a-b` for subtraction.
 - Writing a rule as an expression when a typed form exists. The checker warns ("use `restrictions.exclusions`", "use a `resourceCap` list rule", …); do as it says.
 - No `defaultGroup` on a main faction, or one that isn't a root group of the game.
