@@ -130,18 +130,12 @@
                     "id": "heavy-weapons",
                     "name": "Heavy weapons",
                     "multiSelect": true,
-                    "min": 0,
-                    "max": "floor(unit.models() / 5)",
-                    "perModel": {
-                        "type": "some",
-                        "max": 2,
-                        "excludeProfiles": { "anyOf": ["Sergeant"] }
-                    },
+                    "perModel": { "type": "one-in-x", "everyX": 5 },
                     "limitBy": [
                         {
                             "kind": "weapon",
                             "id": "rifle",
-                            "count": 0.2,
+                            "count": 1,
                             "profiles": { "noneOf": ["Sergeant"] }
                         }
                     ],
@@ -151,7 +145,6 @@
                             "name": "Cannon",
                             "cost": { "points": 15 },
                             "weaponRefs": ["cannon"],
-                            "max": 1,
                             "subChoices": ["mount"]
                         }
                     }
@@ -654,8 +647,9 @@
                 "sapper-tools": {
                     "id": "sapper-tools",
                     "name": "Sidearms",
-                    "description": "Every model in this unit may take one item from the Sidearms list; every model must take the same item. The player picks here, for the Sappers.",
+                    "description": "Every model in this unit must take one item from the Sidearms list, the same item for all. The player picks here, for the Sappers.",
                     "profileId": "sapper",
+                    "min": 1,
                     "perModel": { "type": "every" },
                     "options": {
                         "sidearms": { "id": "sidearms", "target": "sidearms" }

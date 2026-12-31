@@ -4,7 +4,11 @@ import path from 'node:path';
 
 import { withAddedOptions } from '../src/game_data/added_options';
 import { readSource } from '../src/game_data/read_source';
-import { countPicks, type UpgradePicks } from '../src/game_data/upgrade_picks';
+import {
+    countPicks,
+    picksTowardsMin,
+    type UpgradePicks,
+} from '../src/game_data/upgrade_picks';
 import { validateGameData } from '../src/game_data/validate';
 import { buildVocabulary } from '../src/game_data/vocabulary';
 import type { FactionUpgrade, Option, Upgrade } from '../src/types';
@@ -273,5 +277,30 @@ describe('upgrade: references in a source', () => {
         const [slotOption] = Object.values(set.game.data.slotOptions!);
         slotOption.when = when('sidearms');
         assert.match(issues(set)[0], /unknown upgrade 'sidearms'/);
+    });
+});
+
+describe('picksTowardsMin', () => {
+    const towards = (
+        type: Upgrade['perModel']['type'],
+        picks: UpgradePicks[string]
+    ) => picksTowardsMin({ default: 'rifle', perModel: { type } }, picks);
+
+    it('leaves out the default', () => {
+        for (const type of ['single', 'multiple', 'every', 'some'] as const)
+            assert.equal(towards(type, [pick('rifle', 3)]), 0);
+        assert.equal(towards('some', [pick('rifle', 3), pick('axe', 2)]), 2);
+    });
+
+    it('counts amounts where the player chooses how many', () => {
+        for (const type of ['multiple', 'some', 'one-in-x'] as const)
+            assert.equal(towards(type, [pick('axe', 2), pick('knife')]), 3);
+    });
+
+    it('counts a single or every pick once, and none at 0', () => {
+        assert.equal(towards('every', [pick('axe', 10)]), 1);
+        assert.equal(towards('single', [pick('axe'), pick('knife')]), 2);
+        assert.equal(towards('every', [pick('axe', 0)]), 0);
+        assert.equal(towards('single', undefined), 0);
     });
 });

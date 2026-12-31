@@ -199,6 +199,8 @@ Data that uses `weapons` on a special-rule effect needs validator **2.17.0** or 
 
 Data whose expressions use `unit.picks(upgrade:…)` or `profile.picks(upgrade:…)` needs validator **2.18.0** or later, and an app that supports it.
 
+Data that relies on an upgrade's `min` needs validator **2.19.0** or later, and an app that enforces it. An upgrade's `max` and an option's `max` are deprecated from 2.19.0, and 3.0.0 removes them.
+
 Data that declares `minValidatorVersion` needs validator **1.14.0** or later. From 1.14.0 every id, record key and `@selector` reference must be lowercase kebab-case.
 
 ## Releasing

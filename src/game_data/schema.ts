@@ -972,7 +972,9 @@ export const OptionSchema = z.strictObject({
             'applied to the unit while the option is picked, e.g. armour plating raising armour'
         ),
     when: ConditionSchema.optional(),
-    max: CountOrExprSchema.optional(),
+    max: CountOrExprSchema.optional().describe(
+        'deprecated (validator 2.19.0), removed in 3.0.0: apps never read it. Give the option its own upgrade with `perModel.max`, or use a `when`'
+    ),
 });
 
 export const UpgradeReferenceSchema = z.strictObject({
@@ -1008,8 +1010,12 @@ const upgradeShape = {
         'id of the option picked by default'
     ),
     perModel: PerModelConfigSchema,
-    min: CountOrExprSchema.optional(),
-    max: CountOrExprSchema.optional(),
+    min: CountOrExprSchema.optional().describe(
+        "the fewest picks the upgrade must hold, or the list is invalid (enforced from validator 2.19.0 on), e.g. 1 for 'must have one of the following'. The `default` doesn't count, a `single` or `every` pick counts once whatever its amount, and it doesn't apply while `when` is false or another pick replaces the upgrade. Not read on a mirror, nor through a reference to a shared upgrade"
+    ),
+    max: CountOrExprSchema.optional().describe(
+        "deprecated (validator 2.19.0), removed in 3.0.0: apps never read it. Use `perModel.max`, `perModel.type` 'one-in-x' or `limitBy`"
+    ),
     restrictions: RestrictionsSchema.optional(),
     replaces: z
         .array(SlugSchema)

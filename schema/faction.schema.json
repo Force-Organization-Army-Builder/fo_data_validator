@@ -1231,6 +1231,7 @@
             }
         },
         "__schema35": {
+            "description": "the fewest picks the upgrade must hold, or the list is invalid (enforced from validator 2.19.0 on), e.g. 1 for 'must have one of the following'. The `default` doesn't count, a `single` or `every` pick counts once whatever its amount, and it doesn't apply while `when` is false or another pick replaces the upgrade. Not read on a mirror, nor through a reference to a shared upgrade",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema20"
@@ -1238,6 +1239,7 @@
             ]
         },
         "__schema36": {
+            "description": "deprecated (validator 2.19.0), removed in 3.0.0: apps never read it. Use `perModel.max`, `perModel.type` 'one-in-x' or `limitBy`",
             "allOf": [
                 {
                     "$ref": "#/definitions/__schema20"
@@ -1546,6 +1548,7 @@
                     ]
                 },
                 "max": {
+                    "description": "deprecated (validator 2.19.0), removed in 3.0.0: apps never read it. Give the option its own upgrade with `perModel.max`, or use a `when`",
                     "allOf": [
                         {
                             "$ref": "#/definitions/__schema20"

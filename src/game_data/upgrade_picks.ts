@@ -22,6 +22,46 @@ export type UpgradePicks = Readonly<
 >;
 
 /**
+ * How many picks count towards an upgrade's `min` (validator 2.19.0): its
+ * non-default picks, by amount, except that a pick of a `single` or `every`
+ * upgrade counts once (an `every` pick's amount is the number of models).
+ * `picks` are the upgrade's own, without those of options no longer offered.
+ */
+export function picksTowardsMin(
+    upgrade: Pick<Upgrade, 'default' | 'perModel'>,
+    picks: UpgradePicks[string]
+): number {
+    const { type } = upgrade.perModel;
+    const once = type === 'single' || type === 'every';
+    return (picks ?? [])
+        .filter(
+            ({ option, amount }) => option !== upgrade.default && amount > 0
+        )
+        .reduce((total, { amount }) => total + (once ? 1 : amount), 0);
+}
+
+/**
+ * The most `picksTowardsMin` can reach at any unit size: 1 for `every` and a
+ * plain `single`, `perModel.max` where the type reads it, else no limit
+ */
+export function mostPicks(
+    upgrade: Pick<Upgrade, 'multiSelect' | 'perModel'>
+): number {
+    const { type, max } = upgrade.perModel;
+    switch (type) {
+        case 'every':
+            return 1;
+        case 'single':
+            return upgrade.multiSelect ? (max ?? Infinity) : 1;
+        case 'multiple':
+            return max ?? 1;
+        case 'some':
+        case 'one-in-x':
+            return Infinity;
+    }
+}
+
+/**
  * How many non-default picks of a unit match every one of `refs`, the upgrade
  * ids of the call's `upgrade:` references, by amount.
  *
