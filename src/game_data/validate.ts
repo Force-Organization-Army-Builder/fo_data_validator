@@ -2050,9 +2050,10 @@ class Validator {
 
     /*
      * A fixed `min` (validator 2.19.0) must be one the upgrade can reach: at
-     * most what its type holds at any size (`mostPicks`), and, where an option
-     * counts once, at most the options besides the default. References are left
-     * out of that last check, as a sub-faction may add options to their lists.
+     * most what its type holds at any size (`mostPicks`), with an option besides
+     * the default to pick, and, where an option counts once, at most as many as
+     * there are of those. References are left out of the option checks, as a
+     * sub-faction may add options to their lists.
      */
     private minPicks(path: string, upgrade: Upgrade) {
         const { min } = upgrade;
@@ -2083,16 +2084,21 @@ class Validator {
         const options = Object.values(upgrade.options);
         // a shared list can gain options, one upgrades/<id> itself included
         if (
-            upgrade.perModel.type !== 'single' ||
             path.startsWith('upgrades/') ||
             options.some((option) => 'target' in option)
         )
             return;
         const others = options.filter(({ id }) => id !== upgrade.default);
-        if (min > others.length)
+        if (options.length && !others.length)
             this.report(
                 at,
-                `min ${min} can never be met: there ${others.length === 1 ? 'is 1 option' : `are ${others.length} options`} besides the default, each picked once`,
+                `min ${min} can never be met: the default is the only option, and it doesn't count`,
+                'warning'
+            );
+        else if (upgrade.perModel.type === 'single' && min > others.length)
+            this.report(
+                at,
+                `min ${min} can never be met: there ${others.length === 1 ? 'is 1 option' : `are ${others.length} options`}${upgrade.default === undefined ? '' : ' besides the default'}, each picked once`,
                 'warning'
             );
     }
